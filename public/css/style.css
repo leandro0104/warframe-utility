@@ -2429,6 +2429,108 @@ main:has(.builds-container) {
   box-shadow: 0 0 12px rgba(168, 85, 247, .4)
 }
 
+.twitch-next-box {
+  background: rgba(10, 8, 22, .62);
+  border: 1px solid rgba(192, 132, 252, .38);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin: 8px 0 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px
+}
+
+.twitch-next-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px
+}
+
+.twitch-next-label {
+  font-size: .85rem;
+  font-weight: 700;
+  color: #d8b4fe
+}
+
+.twitch-date-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: rgba(145, 70, 255, .22);
+  border: 1px solid rgba(192, 132, 252, .55);
+  color: #f5f3ff;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: .92rem
+}
+
+.twitch-hour-strong {
+  color: #fde047;
+  font-weight: 800
+}
+
+.twitch-day-badge {
+  display: inline-block;
+  background: #22c55e;
+  color: #052e16;
+  font-weight: 900;
+  font-size: .72rem;
+  padding: 2px 7px;
+  border-radius: 999px;
+  letter-spacing: .04em
+}
+
+.twitch-next-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: .84rem;
+  color: #e2e8f0
+}
+
+.twitch-sub-schedule {
+  font-size: .82rem;
+  color: #cbd5e1;
+  border-top: 1px dashed rgba(168, 85, 247, .25);
+  padding-top: 5px
+}
+
+.sb-timer-date {
+  font-size: .84rem;
+  font-weight: 800;
+  color: #fde047;
+  background: rgba(145, 70, 255, .22);
+  border: 1px solid rgba(192, 132, 252, .45);
+  padding: 3px 9px;
+  border-radius: 6px;
+  text-align: right;
+  white-space: nowrap
+}
+
+.sb-timer-sub {
+  text-align: right;
+  font-size: .74rem
+}
+
+.twitch-upcoming-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px
+}
+
+.twitch-next-card-date {
+  background: rgba(145, 70, 255, .14);
+  border: 1px solid rgba(192, 132, 252, .35);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: .84rem;
+  line-height: 1.5;
+  color: #f3e8ff
+}
+
 .twitch-btn-group {
   display: flex;
   flex-wrap: wrap;
@@ -2572,6 +2674,11 @@ main:has(.builds-container) {
     justify-content: space-between;
     align-items: center;
     margin-top: 8px
+  }
+
+  .sb-timer-date,
+  .sb-timer-sub {
+    text-align: center
   }
 }
 

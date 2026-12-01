@@ -1,6 +1,6 @@
 import { $, $$, esc, D, P, img, imgM, imgC, fmt, plat, platBtn, price, chance, rar, slugImg, srcList, modImg, debounce, norm, t } from './util.js';
 import { TYPE_ES, translateLocation } from './lang.js';
-import { formatCountdown, fetchWorldState, translateStreamTitle, getTwitchStreamAlerts } from './viewStatus.js?v=26.3';
+import { formatCountdown, fetchWorldState, translateStreamTitle, getTwitchDropsSchedule, formatChileDateTime, formatChileTimeRange } from './viewStatus.js?v=26.4';
 
 const relicChip = (r) => `<button class="chip relic ${r.rar?.toLowerCase()}" data-act="relic" data-relic="${esc(r.id)}" title="${esc(r.id)} · ${esc(r.rar)} · ${chance(r.ch)}${r.av ? '' : ' · vaulted'}">${esc(r.id)}<small>${chance(r.ch)}</small></button>`;
 
@@ -288,55 +288,85 @@ function drawHomeCascade(el, ws) {
 }
 
 export function drawHomeTwitchDrops(el, ws) {
-  if (!ws) return;
-  const streamAlerts = getTwitchStreamAlerts(ws);
-  if (streamAlerts.length > 0) {
-    const primary = streamAlerts[0];
-    const otherCount = streamAlerts.length - 1;
-    const sTitle = primary.translations?.es || translateStreamTitle(primary.message);
+  if (!el) return;
+  const now = Date.now();
+  const sched = getTwitchDropsSchedule(ws, now);
+  const next = sched.nextStream;
+  const following = sched.followingStream;
+  const nextCL = formatChileDateTime(next.startIso, now);
+  const nextRangeCL = formatChileTimeRange(next.startIso, next.endIso);
+  const campaignExpCL = sched.primaryCampaign?.expiry ? formatChileDateTime(sched.primaryCampaign.expiry, now) : null;
+  const timerIso = next.isLive ? next.endIso : next.startIso;
+  const timerMode = next.isLive ? 'end' : 'start';
+  const heading = next.isLive
+    ? `🔴 En vivo ahora: ${next.title}`
+    : `Próximo directo con Drops: ${next.title}`;
 
-    el.innerHTML = `
-      <div class="featured-mission-card twitch-drops-highlight" style="display:flex; margin-bottom:18px;">
-        <div class="sb-icon">🟣</div>
-        <div class="sb-info">
-          <div class="sb-tag-row">
-            <span class="badge vault pulse-badge" style="background:#9146ff; color:#fff; border-color:#c084fc;">🟣 ¡TWITCH DROPS ACTIVOS!</span>
-            <span class="badge" style="border-color:#a855f7; color:#e9d5ff;">📺 Transmisión Oficial Warframe</span>
-            ${otherCount > 0 ? `<span class="badge" style="border-color:#c084fc; color:#d8b4fe;">+${otherCount} Directos más</span>` : ''}
-          </div>
-          <h2>${esc(sTitle)}</h2>
-          <p><b>Recompensas:</b> Drops exclusivos para tu cuenta de Warframe (Bolsas de la comunidad con recursos raros, reliquias o cosméticos). Conéctate a los directos oficiales para reclamarlos.</p>
-          <div class="twitch-btn-group">
-            <a href="https://www.twitch.tv/warframeinternational" target="_blank" rel="noopener" class="btn-twitch">
-              🟣 Twitch Español (Emisión) ↗
-            </a>
-            <a href="https://www.twitch.tv/warframe" target="_blank" rel="noopener" class="btn-twitch">
-              🟣 Twitch Oficial ↗
-            </a>
-            ${primary.link ? `
-              <a href="${esc(primary.link)}" target="_blank" rel="noopener" class="btn-twitch-secondary">
-                📋 Ver Recompensas en el Foro ↗
-              </a>
-            ` : ''}
-            <a href="#/status" class="btn-twitch-secondary">
-              ⚡ Horarios en Estado del Mundo →
-            </a>
-            <a href="https://www.warframe.com/twitch/link" target="_blank" rel="noopener" class="btn-twitch-secondary">
-              ⚙️ Vincular Cuenta ↗
-            </a>
-          </div>
+  el.innerHTML = `
+    <div class="featured-mission-card twitch-drops-highlight" style="display:flex; margin-bottom:18px;">
+      <div class="sb-icon">${next.isLive ? '🔴' : '🟣'}</div>
+      <div class="sb-info">
+        <div class="sb-tag-row">
+          ${next.isLive
+            ? '<span class="badge vault pulse-badge" style="background:#dc2626; color:#fff; border-color:#fca5a5;">🔴 ¡EN VIVO AHORA CON TWITCH DROPS!</span>'
+            : sched.alerts.length > 0
+              ? '<span class="badge vault pulse-badge" style="background:#9146ff; color:#fff; border-color:#c084fc;">🟣 ¡TWITCH DROPS ACTIVOS!</span>'
+              : '<span class="badge vault" style="background:#9146ff; color:#fff; border-color:#c084fc;">🟣 PRÓXIMO TWITCH DROP OFICIAL</span>'
+          }
+          <span class="badge" style="border-color:#a855f7; color:#e9d5ff;">🇨🇱 Hora de Chile</span>
+          <span class="badge ${next.confirmed ? 'ok' : ''}" style="${next.confirmed ? '' : 'border-color:#c084fc88; color:#e9d5ff;'}">${next.confirmed ? '✅ Confirmado por Warframe' : '📅 ' + esc(next.sourceLabel)}</span>
         </div>
-        ${primary.expiry ? `
-          <div class="sb-timer-box">
-            <span class="small muted">Campaña activa hasta:</span>
-            <span class="countdown-large" data-expiry="${esc(primary.expiry)}">${formatCountdown(primary.expiry)}</span>
+        <h2>${esc(heading)}</h2>
+
+        <div class="twitch-next-box">
+          <div class="twitch-next-row">
+            <span class="twitch-next-label">${next.isLive ? '🔴 Transmitiendo hoy:' : '📅 Próxima transmisión en vivo:'}</span>
+            <span class="twitch-date-pill">
+              ${nextCL.relativeDay ? `<span class="twitch-day-badge">${nextCL.relativeDay}</span>` : ''}
+              <b>${esc(nextCL.dateOnly)}</b> · <span class="twitch-hour-strong">${esc(nextRangeCL)}</span>
+            </span>
           </div>
-        ` : ''}
+          <div class="twitch-next-meta">
+            <span>📺 <b>Canal:</b> ${esc(next.channelName)}</span>
+            <span>🎁 <b>Recompensa:</b> ${esc(next.reward)}</span>
+          </div>
+          ${following ? (() => {
+            const folCL = formatChileDateTime(following.startIso, now);
+            const folRangeCL = formatChileTimeRange(following.startIso, following.endIso);
+            return `<div class="twitch-sub-schedule">⏭️ <b>Siguiente directo:</b> ${esc(following.title)} — ${folCL.relativeDay ? `<b>${folCL.relativeDay}</b> · ` : ''}${esc(folCL.dateOnly)} · <b>${esc(folRangeCL)}</b></div>`;
+          })() : ''}
+          ${campaignExpCL ? `
+            <div class="twitch-sub-schedule muted">
+              📋 Campaña semanal en curso (<i>${esc(sched.primaryCampaign.translations?.es || translateStreamTitle(sched.primaryCampaign.message))}</i>) vigente hasta el <b>${esc(campaignExpCL.full)}</b>.
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="twitch-btn-group">
+          <a href="${esc(next.channelUrl)}" target="_blank" rel="noopener" class="btn-twitch">
+            ${next.isLive ? '🔴 Ver Directo Ahora ↗' : '🟣 Abrir Canal en Twitch ↗'}
+          </a>
+          <a href="#/status?tab=streams" class="btn-twitch-secondary">
+            📅 Ver Calendario Completo (Chile) →
+          </a>
+          ${sched.forumLink ? `
+            <a href="${esc(sched.forumLink)}" target="_blank" rel="noopener" class="btn-twitch-secondary">
+              📋 Ver Recompensas en el Foro ↗
+            </a>
+          ` : ''}
+          <a href="https://www.warframe.com/twitch/link" target="_blank" rel="noopener" class="btn-twitch-secondary">
+            ⚙️ Vincular Cuenta ↗
+          </a>
+        </div>
       </div>
-    `;
-  } else {
-    el.innerHTML = '';
-  }
+      <div class="sb-timer-box">
+        <span class="small muted">${next.isLive ? 'En vivo · Termina en:' : 'Próximo directo en:'}</span>
+        <span class="countdown-large" data-expiry="${esc(timerIso)}" data-mode="${timerMode}">${formatCountdown(timerIso, timerMode)}</span>
+        <span class="sb-timer-date">📅 ${esc(nextCL.shortDate)} · ${esc(nextCL.timeStr)} (CL)</span>
+        ${campaignExpCL ? `<span class="small muted sb-timer-sub">Campaña hasta: ${esc(campaignExpCL.compact)} CL</span>` : ''}
+      </div>
+    </div>
+  `;
 }
 
 export function home(root) {
@@ -377,6 +407,10 @@ export function home(root) {
     <div class="grid tiles">${cards.map(([h, i, tTitle, d]) => `<a class="tile" href="${h}"><span class="ico">${i}</span><b>${tTitle}</b><small>${d}</small></a>`).join('')}</div>
     <div class="results"></div>`;
 
+  // Mostrar de inmediato el próximo directo programado en Hora de Chile y luego sincronizar con la API
+  const initialTwitchBox = $('#home-twitch-highlight', root);
+  if (initialTwitchBox) drawHomeTwitchDrops(initialTwitchBox, null);
+
   fetchWorldState().then((ws) => {
     const box = $('#home-cascade-highlight', root);
     if (box && ws) drawHomeCascade(box, ws);
@@ -388,7 +422,7 @@ export function home(root) {
     if (!root.isConnected) { clearInterval(homeTimer); return; }
     $$('[data-expiry]', root).forEach((el) => {
       const exp = el.dataset.expiry;
-      if (exp) el.textContent = formatCountdown(exp);
+      if (exp) el.textContent = formatCountdown(exp, el.dataset.mode || 'end');
     });
   }, 1000);
 
