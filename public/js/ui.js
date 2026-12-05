@@ -24,6 +24,18 @@ export async function showOrders(slug) {
     const r = await fetch(`/api/orders/${slug}`);
     if (!r.ok) throw new Error(r.status);
     const o = await r.json();
+    if (o.sell?.length) {
+      const prev = P.prices[slug] || {};
+      P.prices[slug] = {
+        ...prev,
+        s: o.sell[0].p,
+        b: o.buy?.[0]?.p ?? prev.b ?? null,
+        n: o.sell.length,
+        t: Date.now(),
+        live: true,
+      };
+      window.dispatchEvent(new CustomEvent('wf:price-updated', { detail: { slug } }));
+    }
     const row = (x, type) => {
       const msg = type === 'sell'
         ? `/w ${x.u} Hi! I want to buy: "${name}" for ${x.p} platinum. (warframe.market)`

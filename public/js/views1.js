@@ -22,22 +22,132 @@ function priceStatus() {
 export function primes(root) {
   const S = { tab: 'sets', type: 'all', vault: 'all', q: '', sort: 'price' };
   root.innerHTML = `
-    <section class="page-head"><h1>💎 Partes Prime que más valen</h1>
-      <p>Precio mínimo actual en warframe.market con nombres en español, reliquias que las dropean (con probabilidad y rareza) y dónde farmearlas. Tocá una reliquia para ver su contenido y mejores nodos; tocá un precio para ver vendedores en vivo.</p></section>
+    <section class="page-head prime-head-v2">
+      <div class="prime-head-top">
+        <div>
+          <h1>💎 Partes Prime que más valen</h1>
+          <p>Precios y volumen diario sincronizados en vivo desde <b>warframe.market</b> con nombres en español, ducados y reliquias. Toca una reliquia para ver dónde farmearla o toca un precio para abrir vendedores conectados ahora mismo.</p>
+        </div>
+        <div class="prime-sync-panel" id="prime-sync-panel"></div>
+      </div>
+    </section>
     <div class="status"></div>
-    <div class="toolbar">
-      <div class="seg" data-k="tab"><button data-v="sets" class="on">Sets completos</button><button data-v="parts">Piezas sueltas</button></div>
-      <select data-k="type"><option value="all">Todo tipo</option><option value="warframe">Warframes</option><option value="weapon">Armas</option><option value="companion">Compañeros</option><option value="archwing">Archwing</option></select>
-      <select data-k="vault"><option value="all">Vaulted y disponibles</option><option value="vaulted">Solo vaulted 🔒</option><option value="av">Solo disponibles</option></select>
-      <select data-k="sort"><option value="price">Mayor precio</option><option value="ducats">Más ducados</option><option value="ratio">Mejor ducados/plat</option></select>
-      <input type="search" data-k="q" placeholder="Buscar en español o inglés (ej. Saryn, Rhino, Cedo…)">
+    <div class="prime-kpi-grid" id="prime-kpis"></div>
+    <div class="prime-toolbar-v2">
+      <div class="prime-toolbar-row">
+        <div class="seg" data-k="tab">
+          <button data-v="sets" class="on">💎 Sets completos</button>
+          <button data-v="parts">🧩 Piezas sueltas</button>
+        </div>
+        <div class="seg prime-type-seg" data-k="type">
+          <button data-v="all" class="on">Todo</button>
+          <button data-v="warframe">🛡️ Warframes</button>
+          <button data-v="weapon">🔫 Armas</button>
+          <button data-v="companion">🐾 Compañeros</button>
+          <button data-v="archwing">🪽 Archwing</button>
+        </div>
+      </div>
+      <div class="prime-toolbar-row">
+        <select data-k="vault">
+          <option value="all">🔒 Vaulted y disponibles</option>
+          <option value="vaulted">🔒 Solo Vaulted (más caros)</option>
+          <option value="av">✅ Solo Disponibles ahora</option>
+        </select>
+        <select data-k="sort">
+          <option value="price">💰 Mayor precio (Platino)</option>
+          <option value="volume">🔥 Más vendidos hoy (Demanda)</option>
+          <option value="ducats">🪙 Más ducados</option>
+          <option value="ratio">⚖️ Mejor ratio Ducados/Plat</option>
+          <option value="spread">📈 Mayor ganancia armando set</option>
+        </select>
+        <input type="search" data-k="q" placeholder="Buscar en español o inglés (ej. Saryn, Rhino, Cedo, Gauss…)">
+      </div>
     </div>
     <div class="results"></div>`;
 
   const setPrice = (s) => (s.slug ? price(s.slug) : null);
+  const setVol = (s) => (s.slug ? (P.prices[s.slug]?.vol || 0) : 0);
+  const partVol = (p) => (p.slug ? (P.prices[p.slug]?.vol || 0) : 0);
   const partsSum = (s) => s.parts.reduce((a, p) => a + (price(p.slug) || 0), 0);
+  const setDucats = (s) => s.parts.reduce((x, p) => x + (p.d || 0), 0);
+
+  function renderSyncPanel() {
+    const panel = $('#prime-sync-panel', root);
+    if (!panel) return;
+    const m = P.meta;
+    let timeTxt = '';
+    if (m?.updatedAt) {
+      try {
+        timeTxt = new Intl.DateTimeFormat('es-CL', {
+          timeZone: 'America/Santiago',
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).format(new Date(m.updatedAt)) + ' hrs (CL)';
+      } catch {}
+    }
+    const isLive = !!m?.live;
+    panel.innerHTML = `
+      <div class="prime-sync-badge ${isLive ? 'is-live' : ''}">
+        <span class="${isLive ? 'live-pulse' : 'sync-dot-warn'}"></span>
+        <div>
+          <b>${isLive ? 'En vivo · warframe.market' : 'Modo caché local'}</b>
+          <small>${isLive ? `${fmt(m.liveCount)} ítems Prime · ${timeTxt}` : 'Toca actualizar para sincronizar'}</small>
+        </div>
+      </div>
+      <button class="btn ghost prime-refresh-btn" id="btn-refresh-primes">🔄 Actualizar</button>
+    `;
+  }
+
+  function renderKpis(list) {
+    const kpiBox = $('#prime-kpis', root);
+    if (!kpiBox) return;
+    const allSets = list.length ? list : D.primes;
+    const topSet = allSets.slice().sort((a, b) => (setPrice(b) ?? -1) - (setPrice(a) ?? -1))[0];
+    const allParts = [];
+    for (const s of allSets) for (const p of s.parts) allParts.push({ s, p, pr: price(p.slug), vol: partVol(p) });
+    const topPart = allParts.slice().sort((a, b) => (b.pr ?? -1) - (a.pr ?? -1))[0];
+    const hotSet = allSets.slice().sort((a, b) => setVol(b) - setVol(a))[0];
+    const bestDuc = allParts
+      .filter((x) => x.pr && x.pr > 0 && x.p.d > 0)
+      .sort((a, b) => (b.p.d / b.pr) - (a.p.d / a.pr))[0];
+
+    kpiBox.innerHTML = `
+      <div class="prime-kpi-card gold">
+        <span class="kpi-label">🏆 Set más valioso</span>
+        <div class="kpi-main">
+          <b>${topSet ? esc(t(topSet.set, topSet.set)) : '—'}</b>
+          ${topSet ? platBtn(topSet.slug, setPrice(topSet)) : ''}
+        </div>
+        <small class="muted">${topSet ? (topSet.vaulted ? '🔒 Vaulted' : '✅ Disponible') : ''}</small>
+      </div>
+      <div class="prime-kpi-card cyan">
+        <span class="kpi-label">💎 Pieza suelta más cara</span>
+        <div class="kpi-main">
+          <b>${topPart ? esc(t(topPart.p.name, topPart.p.name)) : '—'}</b>
+          ${topPart ? platBtn(topPart.p.slug, topPart.pr) : ''}
+        </div>
+        <small class="muted">${topPart ? esc(t(topPart.s.set, topPart.s.set)) : ''}</small>
+      </div>
+      <div class="prime-kpi-card fire">
+        <span class="kpi-label">🔥 Mayor demanda hoy</span>
+        <div class="kpi-main">
+          <b>${hotSet ? esc(t(hotSet.set, hotSet.set)) : '—'}</b>
+          ${hotSet ? platBtn(hotSet.slug, setPrice(hotSet)) : ''}
+        </div>
+        <small class="muted">${hotSet && setVol(hotSet) ? `${fmt(setVol(hotSet))} ventas hoy en market` : 'Sincronizando volumen…'}</small>
+      </div>
+      <div class="prime-kpi-card ok">
+        <span class="kpi-label">🪙 Mejor Ducados / Plat</span>
+        <div class="kpi-main">
+          <b>${bestDuc ? esc(t(bestDuc.p.name, bestDuc.p.name)) : '—'}</b>
+          ${bestDuc ? platBtn(bestDuc.p.slug, bestDuc.pr) : ''}
+        </div>
+        <small class="muted">${bestDuc ? `${bestDuc.p.d} ducados · ${(bestDuc.p.d / bestDuc.pr).toFixed(1)} duc/pl` : '—'}</small>
+      </div>
+    `;
+  }
 
   function draw() {
+    renderSyncPanel();
     $('.status', root).innerHTML = priceStatus();
     const q = norm(S.q);
     let list = D.primes.filter((s) => {
@@ -54,42 +164,141 @@ export function primes(root) {
 
     if (S.vault === 'vaulted') list = list.filter((s) => s.vaulted);
     if (S.vault === 'av') list = list.filter((s) => !s.vaulted);
+
+    renderKpis(list);
     const res = $('.results', root);
 
     if (S.tab === 'sets') {
-      list.sort((a, b) => S.sort === 'ducats' ? (b.parts.reduce((x, p) => x + (p.d || 0), 0) - a.parts.reduce((x, p) => x + (p.d || 0), 0)) : ((setPrice(b) ?? partsSum(b)) - (setPrice(a) ?? partsSum(a))));
-      res.innerHTML = `<div class="grid cards">${list.slice(0, 80).map(setCard).join('')}</div>${list.length > 80 ? '<p class="muted center">Mostrando 80 — usa el buscador para filtrar.</p>' : ''}`;
+      list.sort((a, b) => {
+        if (S.sort === 'ducats') return setDucats(b) - setDucats(a);
+        if (S.sort === 'volume') return setVol(b) - setVol(a) || ((setPrice(b) ?? 0) - (setPrice(a) ?? 0));
+        if (S.sort === 'ratio') {
+          const ra = (setPrice(a) ? setDucats(a) / setPrice(a) : 0);
+          const rb = (setPrice(b) ? setDucats(b) / setPrice(b) : 0);
+          return rb - ra;
+        }
+        if (S.sort === 'spread') {
+          const sa = (setPrice(a) || 0) - partsSum(a);
+          const sb = (setPrice(b) || 0) - partsSum(b);
+          return sb - sa;
+        }
+        return (setPrice(b) ?? partsSum(b)) - (setPrice(a) ?? partsSum(a));
+      });
+      res.innerHTML = `<div class="prime-summary-line"><span class="muted small">Mostrando <b>${Math.min(list.length, 80)}</b> de <b>${list.length}</b> sets Prime · Toca cualquier precio para abrir las órdenes en vivo de warframe.market</span></div>
+        <div class="grid cards prime-grid-v2">${list.slice(0, 80).map((s, idx) => setCard(s, idx + 1)).join('')}</div>
+        ${list.length > 80 ? '<p class="muted center" style="margin-top:14px;">Mostrando los primeros 80 resultados — usa el buscador para encontrar un set específico.</p>' : ''}`;
     } else {
       let parts = [];
-      for (const s of list) for (const p of s.parts) parts.push({ s, p, pr: price(p.slug) });
+      for (const s of list) for (const p of s.parts) parts.push({ s, p, pr: price(p.slug), vol: partVol(p), yvol: P.prices[p.slug]?.yvol || 0 });
       if (q) parts = parts.filter((x) => norm(t(x.p.name, x.p.name)).includes(q) || norm(x.p.name).includes(q) || norm(t(x.s.set, x.s.set)).includes(q));
       const ratio = (x) => (x.pr ? (x.p.d || 0) / x.pr : 0);
-      parts.sort((a, b) => S.sort === 'ducats' ? (b.p.d || 0) - (a.p.d || 0) : S.sort === 'ratio' ? ratio(b) - ratio(a) : (b.pr ?? -1) - (a.pr ?? -1));
-      res.innerHTML = `<table class="tbl big"><thead><tr><th></th><th>Pieza (Español)</th><th>Precio</th><th>Ducados</th><th>Reliquias (mejor probabilidad primero)</th></tr></thead><tbody>${parts.slice(0, 150).map(({ s, p, pr }) => `<tr>
-        <td>${img(partImg(p, s), 'ti', p.name)}</td>
-        <td><b>${esc(t(p.name, p.name))}</b> ${s.vaulted ? '<span class="badge vault">Vaulted</span>' : ''}<br><small class="muted">${esc(t(s.set, s.set))}</small></td>
-        <td>${platBtn(p.slug, pr)}</td><td>${p.d ? `<span class="duc">${p.d}</span>` : '—'}</td>
-        <td class="chips">${p.relics.slice(0, 6).map(relicChip).join('')}</td></tr>`).join('')}</tbody></table>`;
+      parts.sort((a, b) => {
+        if (S.sort === 'ducats') return (b.p.d || 0) - (a.p.d || 0);
+        if (S.sort === 'ratio') return ratio(b) - ratio(a);
+        if (S.sort === 'volume') return (b.vol - a.vol) || ((b.pr ?? -1) - (a.pr ?? -1));
+        return (b.pr ?? -1) - (a.pr ?? -1);
+      });
+      res.innerHTML = `
+        <div class="prime-summary-line"><span class="muted small">Mostrando <b>${Math.min(parts.length, 150)}</b> de <b>${parts.length}</b> piezas Prime sueltas</span></div>
+        <div class="prime-table-wrap">
+          <table class="tbl big prime-tbl-v2">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th></th>
+                <th>Pieza (Español)</th>
+                <th>Precio vivo</th>
+                <th>Demanda hoy</th>
+                <th>Ducados</th>
+                <th>Reliquias (mejor prob. primero)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${parts.slice(0, 150).map(({ s, p, pr, vol }, idx) => {
+                const dRatio = pr && p.d ? (p.d / pr).toFixed(1) : null;
+                return `<tr class="${idx < 3 ? 'top-row' : ''}">
+                  <td><span class="rank-pill ${idx < 3 ? 'rank-' + (idx + 1) : ''}">#${idx + 1}</span></td>
+                  <td>${img(partImg(p, s), 'ti', p.name)}</td>
+                  <td>
+                    <b>${esc(t(p.name, p.name))}</b>
+                    ${s.vaulted ? '<span class="badge vault">🔒 Vaulted</span>' : '<span class="badge ok">Disponible</span>'}
+                    <br><small class="muted">${esc(t(s.set, s.set))}</small>
+                  </td>
+                  <td>${platBtn(p.slug, pr)}</td>
+                  <td>${vol > 0 ? `<span class="vol-pill ${vol >= 40 ? 'hot' : ''}">🔥 ${fmt(vol)}/día</span>` : '<span class="muted small">—</span>'}</td>
+                  <td>${p.d ? `<span class="duc">${p.d}</span>${dRatio ? `<br><small class="muted">${dRatio} d/p</small>` : ''}` : '—'}</td>
+                  <td class="chips">${p.relics.slice(0, 5).map(relicChip).join('')}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>`;
     }
   }
 
-  function setCard(s) {
+  function setCard(s, rank) {
     const sp = setPrice(s);
     const sum = partsSum(s);
+    const vol = setVol(s);
+    const duc = setDucats(s);
+    const diff = (sp != null && sum > 0) ? (sp - sum) : null;
     const setNameEs = t(s.set, s.set);
-    return `<article class="card prime ${s.vaulted ? 'is-vaulted' : ''}">
-      <header>${img(setImg(s), 'big-img', s.set)}<div><h3>${esc(setNameEs)}</h3>
-        <div class="meta">${s.vaulted ? '<span class="badge vault">🔒 Vaulted</span>' : '<span class="badge ok">Disponible</span>'}<span class="badge type">${esc(TYPE_ES[s.type] || s.type)}</span></div></div>
-        <div class="price-col"><small>Set</small>${platBtn(s.slug, sp)}${sum ? `<small class="muted">piezas: ${fmt(sum)}p</small>` : ''}</div></header>
-      <ul class="parts">${s.parts.slice().sort((a, b) => (price(b.slug) ?? -1) - (price(a.slug) ?? -1)).map((p) => `<li>
-        ${img(partImg(p, s), 'pi', p.name)}<div class="pn"><b>${esc(t(p.name, p.name))}</b>
-        <div class="chips">${p.relics.slice(0, 5).map(relicChip).join('')}</div></div>
-        <div class="pp">${platBtn(p.slug, price(p.slug))}${p.d ? `<span class="duc">${p.d}</span>` : ''}</div></li>`).join('')}</ul>
+    const showEnSub = setNameEs.toLowerCase() !== s.set.toLowerCase();
+
+    return `<article class="card prime prime-v2 ${s.vaulted ? 'is-vaulted' : 'is-available'} ${rank <= 3 ? 'is-top-' + rank : ''}">
+      <header class="prime-v2-head">
+        <div class="prime-v2-art">
+          <span class="prime-rank-badge ${rank <= 3 ? 'rank-' + rank : ''}">#${rank}</span>
+          ${img(setImg(s), 'big-img', s.set)}
+        </div>
+        <div class="prime-v2-title">
+          <h3>${esc(setNameEs)}</h3>
+          ${showEnSub ? `<small class="muted prime-en-sub">${esc(s.set)}</small>` : ''}
+          <div class="meta">
+            ${s.vaulted ? '<span class="badge vault">🔒 Vaulted</span>' : '<span class="badge ok">✅ Disponible</span>'}
+            <span class="badge type">${esc(TYPE_ES[s.type] || s.type)}</span>
+            ${vol > 0 ? `<span class="vol-pill ${vol >= 40 ? 'hot' : ''}" title="Ventas completadas hoy en warframe.market">🔥 ${fmt(vol)} hoy</span>` : ''}
+          </div>
+        </div>
+        <div class="price-col prime-v2-price">
+          <small>Precio Set</small>
+          ${platBtn(s.slug, sp)}
+          ${sum ? `<small class="prime-spread ${diff > 0 ? 'pos' : diff < 0 ? 'neg' : ''}" title="Suma comprando las piezas por separado">Piezas: ${fmt(sum)}p ${diff != null && diff !== 0 ? `(${diff > 0 ? '+' : ''}${diff}p)` : ''}</small>` : ''}
+          ${duc ? `<small class="muted">🪙 ${fmt(duc)} duc</small>` : ''}
+        </div>
+      </header>
+      <ul class="parts prime-v2-parts">
+        ${s.parts.slice().sort((a, b) => (price(b.slug) ?? -1) - (price(a.slug) ?? -1)).map((p) => {
+          const pPr = price(p.slug);
+          const pVol = partVol(p);
+          return `<li>
+            ${img(partImg(p, s), 'pi', p.name)}
+            <div class="pn">
+              <div class="pn-top">
+                <b>${esc(t(p.name, p.name))}</b>
+                ${pVol >= 10 ? `<span class="part-vol-mini" title="Ventas hoy">🔥${fmt(pVol)}</span>` : ''}
+              </div>
+              <div class="chips">${p.relics.slice(0, 4).map(relicChip).join('')}</div>
+            </div>
+            <div class="pp">${platBtn(p.slug, pPr)}${p.d ? `<span class="duc">${p.d}</span>` : ''}</div>
+          </li>`;
+        }).join('')}
+      </ul>
     </article>`;
   }
 
   root.addEventListener('input', debounce((e) => { const k = e.target.dataset.k; if (k) { S[k] = e.target.value; draw(); } }, 150));
-  root.addEventListener('click', (e) => {
+  root.addEventListener('change', (e) => { const k = e.target.dataset.k; if (k && e.target.tagName === 'SELECT') { S[k] = e.target.value; draw(); } });
+  root.addEventListener('click', async (e) => {
+    const refBtn = e.target.closest('#btn-refresh-primes');
+    if (refBtn && P.reloadPrices) {
+      refBtn.disabled = true;
+      refBtn.textContent = '⏳ Sincronizando…';
+      await P.reloadPrices(true);
+      refBtn.disabled = false;
+      draw();
+      return;
+    }
     const b = e.target.closest('.seg button');
     if (!b) return;
     S[b.parentElement.dataset.k] = b.dataset.v;

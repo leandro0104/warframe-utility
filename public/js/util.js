@@ -6,7 +6,7 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 export const D = {}; // datos cargados (incluye D.i18n)
-export const P = { prices: {}, progress: { done: 0, total: 0, running: false } };
+export const P = { prices: {}, progress: { done: 0, total: 0, running: false }, meta: null, reloadPrices: null };
 
 // Función de traducción oficial al español
 export function t(key, fallback) {

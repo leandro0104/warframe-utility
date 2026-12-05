@@ -1,7 +1,7 @@
 import { $, D, P } from './util.js';
 import './ui.js';
-import * as V1 from './views1.js?v=26.4';
-import * as V2 from './views2.js?v=26.3';
+import * as V1 from './views1.js?v=26.5';
+import * as V2 from './views2.js?v=26.5';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=26.4';
 import { tennoToolsMainView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=26.3';
 
@@ -54,12 +54,14 @@ async function loadData() {
   }));
 }
 
-async function loadPrices() {
+async function loadPrices(force = false) {
   try {
-    const j = await (await fetch('/api/prices')).json();
+    const q = force ? '?refresh=1' : '';
+    const j = await (await fetch('/api/prices' + q, { cache: force ? 'no-store' : 'default' })).json();
     if (j.prices && Object.keys(j.prices).length > 0) {
       P.prices = j.prices;
-      P.progress = j.progress;
+      P.progress = j.progress || P.progress;
+      P.meta = j.meta || null;
       return true;
     }
   } catch {}
@@ -67,10 +69,19 @@ async function loadPrices() {
     const p = await (await fetch('/data/prices_seed.json')).json();
     P.prices = p;
     P.progress = { done: Object.keys(p).length, total: Object.keys(p).length, running: false };
+    P.meta = { live: false, source: 'Respaldo local', updatedAt: null, liveCount: 0, totalCount: Object.keys(p).length };
     return true;
   } catch {}
   return false;
 }
+P.reloadPrices = async (force = true) => {
+  const ok = await loadPrices(force);
+  if (ok && refresh) refresh();
+  return ok;
+};
+window.addEventListener('wf:price-updated', () => {
+  if (refresh && !document.activeElement?.matches('input,select')) refresh();
+});
 
 function route() {
   const h = (location.hash.replace(/^#\/?/, '') || '').split('/')[0].split('?')[0];

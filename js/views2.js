@@ -9,31 +9,338 @@ import { TYPE_ES } from './lang.js';
 
 const catImg = (name) => (D.cat[name] ? imgC(D.cat[name].img) : '');
 
-// ========================= TIERS =========================
+// ========================= TIERS (OFICIAL EN VIVO DE + CURADAS) =========================
+let officialTiersCache = null;
+
+const OFFICIAL_TIER_COLORS = {
+  'S+': 'linear-gradient(135deg,#ff2e63,#e11d48)',
+  S: 'linear-gradient(135deg,#ff6b35,#ea580c)',
+  A: 'linear-gradient(135deg,#f59e0b,#d97706)',
+  B: 'linear-gradient(135deg,#22c55e,#16a34a)',
+  C: 'linear-gradient(135deg,#38bdf8,#0284c7)',
+};
+
+const TIER_CATS = [
+  { key: 'warframes', label: '🛡️ Warframes', official: true },
+  { key: 'primary', label: '🔫 Primarias', official: true },
+  { key: 'secondary', label: '🔫 Secundarias', official: true },
+  { key: 'melee', label: '⚔️ Cuerpo a Cuerpo', official: true },
+  { key: 'sentinels', label: '🤖 Centinelas', official: false },
+  { key: 'companions', label: '🐾 Compañeros', official: false },
+];
+
 export function tiers(root) {
-  const keys = Object.keys(TIERS);
-  let cur = keys[0];
-  root.innerHTML = `<section class="page-head"><h1>🏆 Tier lists de Warframe</h1><p>Rankings para Steel Path y misiones de nivel alto. Incluye <b>Warframes Prime</b>, armas meta (como Cedo Prime, Coda Bassocyst, Torid Incarnon, etc.) y compañeros. Los nombres se muestran en español.</p></section>
-    <div class="seg wrap">${keys.map((k) => `<button data-k="${k}" class="${k === cur ? 'on' : ''}">${esc(TIERS[k].label)}</button>`).join('')}</div><div class="results"></div>`;
+  let cur = 'warframes';
+  let mode = 'combined'; // combined | mr30 | all | weekly
+  let variantFilter = 'all'; // all | special
+  let q = '';
+  let liveData = officialTiersCache;
+  let loading = !liveData;
+  let loadError = null;
+
+  root.innerHTML = `
+    <section class="page-head prime-head-v2">
+      <div class="prime-head-top">
+        <div>
+          <h1>🏆 Tier Lists Oficiales de Warframe</h1>
+          <p>Rankings sincronizados automáticamente desde los registros oficiales públicos de <b>Digital Extremes</b>: estadísticas oficiales de uso por Rango de Maestría (<b>MR 30+ / Steel Path</b>) combinadas con la <b>demanda semanal oficial de Rivens PC</b> (actualizada cada semana).</p>
+        </div>
+        <div class="prime-sync-panel" id="tiers-sync-panel"></div>
+      </div>
+    </section>
+
+    <div class="tiers-controls-v2">
+      <div class="seg wrap" id="tier-cat-seg">
+        ${TIER_CATS.map((c) => `<button data-k="${c.key}" class="${c.key === cur ? 'on' : ''}">${c.label}${c.official ? ' <span class="mini-live-tag">OFICIAL</span>' : ''}</button>`).join('')}
+      </div>
+      <div class="tiers-subbar" id="tiers-subbar"></div>
+    </div>
+
+    <div class="results"></div>`;
+
+  async function fetchTiers(force = false) {
+    if (!force && officialTiersCache) {
+      liveData = officialTiersCache;
+      loading = false;
+      draw();
+      return;
+    }
+    loading = true;
+    loadError = null;
+    draw();
+    try {
+      const r = await fetch('/api/tiers' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (j && j.categories) {
+        officialTiersCache = j;
+        liveData = j;
+      } else {
+        throw new Error('Respuesta inválida');
+      }
+    } catch (e) {
+      loadError = e.message;
+    } finally {
+      loading = false;
+      draw();
+    }
+  }
+
+  function renderSyncPanel() {
+    const panel = $('#tiers-sync-panel', root);
+    if (!panel) return;
+    const m = liveData?.meta;
+    let timeTxt = '';
+    if (m?.updatedAt) {
+      try {
+        timeTxt = new Intl.DateTimeFormat('es-CL', {
+          timeZone: 'America/Santiago',
+          day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).format(new Date(m.updatedAt)) + ' hrs (CL)';
+      } catch {}
+    }
+    panel.innerHTML = `
+      <div class="prime-sync-badge ${m?.live ? 'is-live' : ''}">
+        <span class="${m?.live ? 'live-pulse' : 'sync-dot-warn'}"></span>
+        <div>
+          <b>${loading ? 'Consultando Digital Extremes…' : m?.live ? `Oficial DE · Uso ${m.usageYear || ''} + Rivens Semanales` : 'Modo respaldo local'}</b>
+          <small>${m?.live ? `Actualizado: ${timeTxt}` : loadError ? 'Sin conexión a DE, mostrando respaldo' : 'Sincronización automática'}</small>
+        </div>
+      </div>
+      <button class="btn ghost prime-refresh-btn" id="btn-refresh-tiers" ${loading ? 'disabled' : ''}>${loading ? '⏳ Cargando…' : '🔄 Actualizar'}</button>
+    `;
+  }
+
+  function renderSubbar() {
+    const bar = $('#tiers-subbar', root);
+    if (!bar) return;
+    const isOfficialCat = TIER_CATS.find((c) => c.key === cur)?.official;
+    if (!isOfficialCat) {
+      bar.innerHTML = `
+        <div class="tiers-info-pill">ℹ️ Digital Extremes no publica estadísticas oficiales para compañeros; se muestra lista curada por la comunidad.</div>
+        <input type="search" id="tier-search" value="${esc(q)}" placeholder="Buscar compañero o centinela…">
+      `;
+      return;
+    }
+    const isWeapon = cur !== 'warframes';
+    if (!isWeapon && mode === 'weekly') mode = 'combined';
+    bar.innerHTML = `
+      <div class="seg" id="tier-mode-seg">
+        <button data-m="combined" class="${mode === 'combined' ? 'on' : ''}">${isWeapon ? '🔥 Meta Actual (MR30+ + Semanal)' : '🔥 Meta Endgame (MR 30+)'}</button>
+        ${isWeapon ? `<button data-m="mr30" class="${mode === 'mr30' ? 'on' : ''}">👑 Uso Veteranos MR 30+</button>` : ''}
+        <button data-m="all" class="${mode === 'all' ? 'on' : ''}">🌍 Uso Global (Todos MR)</button>
+        ${isWeapon ? `<button data-m="weekly" class="${mode === 'weekly' ? 'on' : ''}">📈 Tendencia Esta Semana (Rivens DE)</button>` : ''}
+      </div>
+      <select id="tier-variant-filter">
+        <option value="all" ${variantFilter === 'all' ? 'selected' : ''}>Todas las versiones</option>
+        <option value="special" ${variantFilter === 'special' ? 'selected' : ''}>✨ Solo Prime / Kuva / Tenet / Coda / Umbra</option>
+      </select>
+      <input type="search" id="tier-search" value="${esc(q)}" placeholder="Buscar en español o inglés (ej. Torid, Saryn, Okina…)">
+    `;
+  }
+
+  function itemMetricValue(it, activeMode) {
+    if (activeMode === 'mr30') return it.mr30 || 0;
+    if (activeMode === 'all') return it.all || 0;
+    if (activeMode === 'weekly') return (it.rivenPop || 0) * 1000 + (it.rivenAvg || 0);
+    return it.score || 0;
+  }
+
+  function bucketOfficialItems(sortedList, searching) {
+    // Dividir en tiers S+, S, A, B, C según ranking oficial real
+    const buckets = { 'S+': [], S: [], A: [], B: [], C: [] };
+    sortedList.forEach((it, idx) => {
+      const rank = it._rank || (idx + 1);
+      if (rank <= 6) buckets['S+'].push(it);
+      else if (rank <= 18) buckets.S.push(it);
+      else if (rank <= 40) buckets.A.push(it);
+      else if (rank <= 70) buckets.B.push(it);
+      else if (searching || rank <= 115) buckets.C.push(it);
+    });
+    return buckets;
+  }
+
+  function drawOfficial() {
+    const res = $('.results', root);
+    const rawList = liveData?.categories?.[cur];
+    if (!rawList || rawList.length === 0) {
+      if (loading) {
+        res.innerHTML = `<div class="notice">⏳ Descargando estadísticas oficiales desde los servidores de Digital Extremes…</div>`;
+        return;
+      }
+      drawCuratedFallback();
+      return;
+    }
+
+    const isWeapon = cur !== 'warframes';
+    const activeMode = (!isWeapon && mode === 'weekly') ? 'combined' : mode;
+
+    // 1. Ordenar el universo completo según el modo oficial elegido para conservar el ranking real (#1, #2, #3...)
+    let ranked = rawList.slice();
+    if (activeMode === 'weekly') {
+      ranked = ranked.filter((x) => (x.rivenPop || 0) > 0);
+    }
+    ranked.sort((a, b) => itemMetricValue(b, activeMode) - itemMetricValue(a, activeMode));
+    ranked = ranked.map((x, idx) => ({ ...x, _rank: idx + 1 }));
+
+    // 2. Aplicar filtros de variante y búsqueda conservando el rango oficial real
+    const qn = norm(q);
+    let filtered = ranked;
+    if (variantFilter === 'special') {
+      filtered = filtered.filter((x) => /\b(prime|kuva|tenet|coda|umbra|vandal|wraith|prisma|sancti|rakta|secura|synoid|telos|vaykor)\b/i.test(x.name));
+    }
+    if (qn) {
+      filtered = filtered.filter((x) => norm(t(x.name, x.name)).includes(qn) || norm(x.name).includes(qn));
+    }
+
+    const top3 = filtered.slice(0, 3);
+    const buckets = bucketOfficialItems(filtered, !!qn);
+    const modeDesc = {
+      combined: isWeapon
+        ? `Ranking oficial automático combinando <b>Uso de Veteranos MR 30+ (DE ${liveData.meta.usageYear})</b> + <b>Demanda Semanal Oficial de Rivens PC</b> (actualizado cada semana).`
+        : `Ranking oficial automático basado en el <b>% de uso real en jugadores MR 30+ / Legendarios</b> publicado por Digital Extremes (${liveData.meta.usageYear}).`,
+      mr30: `Ordenado estrictamente por el <b>% de uso oficial en jugadores Veteranos (Rango de Maestría 30 a Legendario)</b> — refleja el meta real de Camino de Acero / Endgame.`,
+      all: `Ordenado por el <b>% de uso oficial global</b> sumando todos los Rangos de Maestría en Warframe.`,
+      weekly: `Ordenado estrictamente por la <b>popularidad y volumen real de intercambio de Rivens esta semana</b> según el archivo oficial semanal de Digital Extremes (<code>weeklyRivensPC.json</code>).`,
+    }[activeMode];
+
+    const renderItemCard = (it) => {
+      const nameEs = t(it.name, it.name);
+      const primaryStat = activeMode === 'all'
+        ? `${it.all.toFixed(2)}% global`
+        : activeMode === 'weekly'
+          ? `🔥 Pop ${it.rivenPop}`
+          : it.mr30 > 0
+            ? `${it.mr30.toFixed(2)}% MR30+`
+            : '🆕 Semanal';
+      const secondaryStat = isWeapon && it.rivenPop > 0
+        ? (activeMode === 'weekly'
+          ? (it.rivenAvg ? `~${fmt(it.rivenAvg)}p avg` : `${it.mr30.toFixed(1)}% uso`)
+          : `🔥 Pop ${it.rivenPop}${it.rivenAvg ? ` · ${fmt(it.rivenAvg)}p` : ''}`)
+        : (!isWeapon ? `${it.all.toFixed(2)}% global` : '');
+
+      return `<a class="titem titem-v2 ${it.isNewWeekly ? 'is-new-weekly' : ''}" href="${esc(wikiLink(it.name))}" target="_blank" rel="noopener" title="${esc(nameEs)} (${esc(it.name)}) · #${it._rank} oficial · MR30+: ${it.mr30}% · Global: ${it.all}%${it.rivenPop ? ` · Riven semanal Pop: ${it.rivenPop} (avg ${it.rivenAvg}p)` : ''}">
+        <span class="titem-rank">#${it._rank}</span>
+        ${img(catImg(it.name), 'tier-img', it.name)}
+        <span class="titem-name">${esc(nameEs)}</span>
+        <span class="titem-stat">${esc(primaryStat)}</span>
+        ${secondaryStat ? `<span class="titem-substat">${esc(secondaryStat)}</span>` : ''}
+      </a>`;
+    };
+
+    const medals = ['🥇', '🥈', '🥉'];
+    res.innerHTML = `
+      <p class="muted small" style="margin:6px 0 12px 0;">${modeDesc} · Mostrando <b>${filtered.length}</b> de <b>${ranked.length}</b> registros oficiales.</p>
+
+      ${!qn && top3.length > 0 ? `
+        <div class="tier-podium">
+          ${top3.map((it, idx) => {
+            const nameEs = t(it.name, it.name);
+            return `<a class="podium-card podium-${idx + 1}" href="${esc(wikiLink(it.name))}" target="_blank" rel="noopener">
+              <div class="podium-medal">${medals[idx]} <span>TOP #${it._rank}</span></div>
+              <div class="podium-body">
+                ${img(catImg(it.name), 'podium-img', it.name)}
+                <div class="podium-info">
+                  <b>${esc(nameEs)}</b>
+                  <div class="podium-metrics">
+                    ${it.mr30 > 0 ? `<span class="badge ok">👑 ${it.mr30.toFixed(2)}% MR30+</span>` : ''}
+                    ${it.all > 0 ? `<span class="badge">🌍 ${it.all.toFixed(2)}% Global</span>` : ''}
+                    ${isWeapon && it.rivenPop > 0 ? `<span class="badge gold">🔥 Riven Pop ${it.rivenPop}${it.rivenAvg ? ` · ~${fmt(it.rivenAvg)}p` : ''}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+            </a>`;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      <div class="tierlist tierlist-v2">
+        ${Object.entries(buckets).filter(([, list]) => list.length > 0).map(([tierLetter, list]) => `
+          <div class="tier-row tier-row-v2">
+            <div class="tier-label" style="background:${OFFICIAL_TIER_COLORS[tierLetter]}">
+              <span>${tierLetter}</span>
+              <small>${list.length}</small>
+            </div>
+            <div class="tier-items">${list.map(renderItemCard).join('')}</div>
+          </div>
+        `).join('') || '<div class="notice">No se encontraron ítems con ese filtro.</div>'}
+      </div>
+
+      <div class="tiers-footnote muted small">
+        📡 Fuentes oficiales sincronizadas automáticamente:
+        ${liveData.meta.usageUrl ? `<a href="${esc(liveData.meta.usageUrl)}" target="_blank" rel="noopener">Digital Extremes Usage Data ${liveData.meta.usageYear} ↗</a>` : 'DE Usage Data'} ·
+        <a href="${esc(liveData.meta.rivensUrl)}" target="_blank" rel="noopener">Digital Extremes Weekly Rivens PC (actualización semanal) ↗</a>
+      </div>
+    `;
+  }
+
+  function drawCuratedFallback() {
+    const g = TIERS[cur];
+    if (!g) return;
+    const qn = norm(q);
+    $('.results', root).innerHTML = `
+      <p class="muted">${esc(g.note)}</p>
+      <div class="tierlist">
+        ${Object.entries(g.tiers).map(([tierLetter, list]) => {
+          const items = qn ? list.filter((n) => norm(t(n, n)).includes(qn) || norm(n).includes(qn)) : list;
+          if (!items.length) return '';
+          return `<div class="tier-row">
+            <div class="tier-label" style="background:${TIER_COLORS[tierLetter]}">${tierLetter}</div>
+            <div class="tier-items">${items.map((name) => {
+              const nameEs = t(name, name);
+              return `<a class="titem" href="${esc(wikiLink(name))}" target="_blank" rel="noopener" title="${esc(nameEs)} (${esc(name)})">${img(catImg(name), 'tier-img', name)}<span>${esc(nameEs)}</span></a>`;
+            }).join('')}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
+  }
 
   function draw() {
-    const g = TIERS[cur];
-    $('.results', root).innerHTML = `<p class="muted">${esc(g.note)}</p><div class="tierlist">${Object.entries(g.tiers).map(([tierLetter, list]) => `
-      <div class="tier-row"><div class="tier-label" style="background:${TIER_COLORS[tierLetter]}">${tierLetter}</div>
-      <div class="tier-items">${list.map((name) => {
-        const nameEs = t(name, name);
-        return `<a class="titem" href="${esc(wikiLink(name))}" target="_blank" rel="noopener" title="${esc(nameEs)} (${esc(name)})">${img(catImg(name), 'tier-img', name)}<span>${esc(nameEs)}</span></a>`;
-      }).join('')}</div></div>`).join('')}</div>`;
+    renderSyncPanel();
+    renderSubbar();
+    const isOfficialCat = TIER_CATS.find((c) => c.key === cur)?.official;
+    if (isOfficialCat) drawOfficial();
+    else drawCuratedFallback();
   }
 
   root.addEventListener('click', (e) => {
-    const b = e.target.closest('.seg button');
-    if (!b) return;
-    cur = b.dataset.k;
-    $$('.seg button', root).forEach((x) => x.classList.toggle('on', x === b));
-    draw();
+    if (e.target.closest('#btn-refresh-tiers')) {
+      fetchTiers(true);
+      return;
+    }
+    const cb = e.target.closest('#tier-cat-seg button');
+    if (cb) {
+      cur = cb.dataset.k;
+      $$('#tier-cat-seg button', root).forEach((x) => x.classList.toggle('on', x === cb));
+      draw();
+      return;
+    }
+    const mb = e.target.closest('#tier-mode-seg button');
+    if (mb) {
+      mode = mb.dataset.m;
+      draw();
+      return;
+    }
   });
+
+  root.addEventListener('change', (e) => {
+    if (e.target.id === 'tier-variant-filter') {
+      variantFilter = e.target.value;
+      draw();
+    }
+  });
+
+  root.addEventListener('input', debounce((e) => {
+    if (e.target.id === 'tier-search') {
+      q = e.target.value;
+      const isOfficialCat = TIER_CATS.find((c) => c.key === cur)?.official;
+      if (isOfficialCat) drawOfficial();
+      else drawCuratedFallback();
+    }
+  }, 140));
+
   draw();
+  fetchTiers(false);
 }
 
 // ========================= BUILDS =========================

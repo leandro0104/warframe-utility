@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pricesSeed } from './api/prices_seed.js';
+import { getOfficialTiersPayload } from './api/tiers.js';
 
 const ROOT = import.meta.dirname || process.cwd();
 const PUB = fs.existsSync(path.join(ROOT, 'public', 'index.html')) ? path.join(ROOT, 'public') : ROOT;
@@ -62,6 +63,66 @@ try {
   }
 } catch {}
 const progress = { done: Object.keys(prices).length, total: Object.keys(prices).length, cycleStart: 0, running: false };
+let priceMeta = { live: false, source: 'Caché local', updatedAt: null, liveCount: 0, totalCount: Object.keys(prices).length };
+let lastWfInfoSync = 0;
+
+function toPriceSlug(name = '') {
+  return name.toLowerCase().replace(/&/g, 'and').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+
+async function syncWfInfoPrices(force = false) {
+  const now = Date.now();
+  if (!force && lastWfInfoSync && (now - lastWfInfoSync) < 5 * 60e3) return priceMeta;
+  try {
+    const r = await fetch('https://api.warframestat.us/wfinfo/prices/', {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (r.ok) {
+      const wfList = await r.json();
+      let liveCount = 0;
+      if (Array.isArray(wfList) && wfList.length > 0) {
+        for (const item of wfList) {
+          const avg = Number(item.custom_avg);
+          if (!item.name || !Number.isFinite(avg) || avg <= 0) continue;
+          const vol = Number(item.today_vol) || 0;
+          const yvol = Number(item.yesterday_vol) || 0;
+          const slug = toPriceSlug(item.name);
+          const apply = (k) => {
+            const prev = prices[k] || {};
+            prices[k] = {
+              ...prev,
+              s: Math.max(1, Math.round(avg)),
+              avg: Math.round(avg * 10) / 10,
+              vol,
+              yvol,
+              n: Math.max(vol, prev.n || 0),
+              t: now,
+              live: true,
+            };
+          };
+          apply(slug);
+          if (slug.endsWith('_blueprint')) {
+            const noBp = slug.replace(/_blueprint$/, '');
+            if (noBp && (prices[noBp] || /_(chassis|neuroptics|systems|harness|wings|cerebrum|carapace)$/.test(noBp))) apply(noBp);
+          }
+          liveCount++;
+        }
+        lastWfInfoSync = now;
+        priceMeta = {
+          live: true,
+          source: 'warframe.market (WFInfo en vivo)',
+          updatedAt: new Date(now).toISOString(),
+          liveCount,
+          totalCount: Object.keys(prices).length,
+        };
+      }
+    }
+  } catch (e) {
+    console.warn('WFInfo sync error:', e.message);
+  }
+  return priceMeta;
+}
 
 function summarize(top) {
   const sell = (top?.data?.sell || []).map((o) => o.platinum).sort((a, b) => a - b);
@@ -186,7 +247,15 @@ export default async function handler(req, res) {
   const rawPath = req.headers?.['x-matched-path'] || req.url || '';
   const url = new URL(rawPath.startsWith('http') ? rawPath : 'http://x' + (rawPath.startsWith('/') ? '' : '/') + rawPath);
   try {
-    if (url.pathname.includes('/prices')) return send(res, 200, { progress, prices }, undefined, { 'Cache-Control': 'no-cache' });
+    if (url.pathname.includes('/prices')) {
+      const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+      const meta = await syncWfInfoPrices(force);
+      return send(res, 200, { progress, meta, prices }, undefined, { 'Cache-Control': 'no-cache' });
+    }
+    if (url.pathname.includes('/tiers')) {
+      const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+      return send(res, 200, await getOfficialTiersPayload(force), undefined, { 'Cache-Control': 'no-cache' });
+    }
     if (url.pathname.includes('/worldstate')) return send(res, 200, await worldState(), undefined, { 'Cache-Control': 'no-cache' });
     let m;
     if ((m = url.pathname.match(/\/riven\/([\w-]+)$/))) return send(res, 200, await rivenAuctions(m[1]));
