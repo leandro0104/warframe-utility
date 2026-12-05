@@ -6251,3 +6251,648 @@ button.btn-riven-lock.locked {
     width: 98px;
   }
 }
+
+
+/* ============================================================================
+   PLATINO RÁPIDO V3 — ESTÉTICA OROKIN DARK ELEGANTE Y AMIGABLE
+   ============================================================================ */
+.plat-hero-v3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 22px 26px;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 12% 0%, rgba(232, 196, 106, .13) 0%, rgba(15, 22, 40, .94) 55%, rgba(9, 13, 25, .98) 100%);
+  border: 1px solid rgba(232, 196, 106, .24);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .42);
+  margin-bottom: 16px;
+}
+
+.plat-hero-copy {
+  flex: 1 1 440px;
+}
+
+.plat-eyebrow {
+  display: inline-block;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+  color: #e8c46a;
+  margin-bottom: 6px;
+}
+
+.plat-hero-v3 h1 {
+  margin: 0 0 6px 0;
+  font-size: 1.75rem;
+  letter-spacing: -.01em;
+  color: #f8fafc;
+}
+
+.plat-hero-v3 p {
+  margin: 0;
+  color: #94a3b8;
+  font-size: .92rem;
+  line-height: 1.5;
+  max-width: 68ch;
+}
+
+/* Radar Shell + Smart Recommendation Banner */
+.plat-radar-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.plat-rec-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(232, 196, 106, .12), rgba(15, 23, 42, .88) 45%, rgba(15, 23, 42, .94));
+  border: 1px solid rgba(232, 196, 106, .3);
+}
+
+.plat-rec-ico {
+  font-size: 1.45rem;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(232, 196, 106, .14);
+  border: 1px solid rgba(232, 196, 106, .28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.plat-rec-text {
+  flex: 1 1 280px;
+  line-height: 1.4;
+}
+
+.plat-rec-kicker {
+  display: block;
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  color: #e8c46a;
+}
+
+.plat-rec-text b {
+  color: #f8fafc;
+  font-size: .95rem;
+}
+
+.plat-rec-link {
+  font-size: .82rem;
+  font-weight: 700;
+  color: #e8c46a;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: rgba(232, 196, 106, .1);
+  border: 1px solid rgba(232, 196, 106, .26);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background .16s ease, border-color .16s ease;
+}
+
+.plat-rec-link:hover {
+  background: rgba(232, 196, 106, .2);
+  border-color: rgba(232, 196, 106, .5);
+  text-decoration: none;
+}
+
+.plat-radar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.plat-radar-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(13, 19, 34, .88);
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-top: 2px solid rgba(148, 163, 184, .22);
+  color: var(--txt);
+  text-decoration: none;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+
+.plat-radar-card:hover {
+  transform: translateY(-2px);
+  background: rgba(18, 26, 46, .96);
+  border-color: rgba(232, 196, 106, .42);
+  text-decoration: none;
+}
+
+.plat-radar-card.is-hot {
+  border-top-color: #f97316;
+  background: linear-gradient(180deg, rgba(249, 115, 22, .1), rgba(13, 19, 34, .92) 45%);
+}
+
+.plat-radar-card.is-gold {
+  border-top-color: #e8c46a;
+  background: linear-gradient(180deg, rgba(232, 196, 106, .12), rgba(13, 19, 34, .92) 45%);
+}
+
+.plat-radar-card.is-ok {
+  border-top-color: #34d399;
+}
+
+.radar-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.radar-title {
+  font-size: .78rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.radar-pill {
+  font-size: .64rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, .12);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, .24);
+}
+
+.radar-pill.hot {
+  background: rgba(249, 115, 22, .18);
+  color: #fdba74;
+  border-color: rgba(249, 115, 22, .45);
+}
+
+.radar-pill.gold {
+  background: rgba(232, 196, 106, .2);
+  color: #fde68a;
+  border-color: rgba(232, 196, 106, .5);
+}
+
+.radar-pill.ok {
+  background: rgba(16, 185, 129, .16);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, .38);
+}
+
+.plat-radar-card b {
+  font-size: .95rem;
+  color: #f8fafc;
+  font-weight: 700;
+}
+
+.radar-cd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+/* Unified Navigation + Search Bar */
+.plat-nav-v3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(13, 19, 34, .82);
+  border: 1px solid rgba(148, 163, 184, .16);
+  margin-bottom: 18px;
+}
+
+.plat-seg-v3 {
+  gap: 4px;
+}
+
+.plat-search-wrap {
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.plat-search-wrap input[type="search"] {
+  width: 100%;
+  background: rgba(7, 11, 22, .85);
+  border: 1px solid rgba(148, 163, 184, .22);
+  border-radius: 10px;
+  padding: 9px 13px;
+  font-size: .86rem;
+}
+
+.plat-search-wrap input[type="search"]:focus {
+  border-color: rgba(232, 196, 106, .55);
+  outline: none;
+}
+
+/* Section Cards inside Platino Rápido */
+.plat-radar-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.plat-results-v3 .card.wide {
+  background: linear-gradient(165deg, rgba(16, 23, 40, .92), rgba(10, 14, 26, .97));
+  border: 1px solid rgba(148, 163, 184, .16);
+  border-radius: 18px;
+  padding: 20px 22px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .35);
+}
+
+.plat-sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, .12);
+}
+
+.plat-sec-head h3 {
+  margin: 0 0 3px 0;
+  font-size: 1.12rem;
+  color: #f8fafc;
+  letter-spacing: -.01em;
+}
+
+.plat-sec-head p {
+  margin: 0;
+}
+
+.small-btn {
+  padding: 7px 13px;
+  font-size: .8rem;
+  font-weight: 700;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+/* Airy, Uniform Item Cards v3 */
+.plat-results-v3 .plat-items-grid,
+.plat-grid-v3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.plat-card-v3 {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: rgba(8, 12, 24, .78);
+  border: 1px solid rgba(148, 163, 184, .15);
+  border-radius: 14px;
+  overflow: hidden;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+
+.plat-card-v3:hover {
+  transform: translateY(-2px);
+  border-color: rgba(232, 196, 106, .45);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .38);
+}
+
+.plat-card-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+}
+
+.plat-card-art {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, .12), rgba(6, 9, 18, .92));
+  border: 1px solid rgba(148, 163, 184, .18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 4px;
+}
+
+.plat-card-art.is-gold {
+  background: radial-gradient(circle at 50% 45%, rgba(232, 196, 106, .18), rgba(6, 9, 18, .92));
+  border-color: rgba(232, 196, 106, .28);
+}
+
+.plat-card-art .plat-item-img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.plat-card-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.plat-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 3px;
+}
+
+.plat-card-v3 .plat-item-name {
+  font-size: .92rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.plat-source-tag {
+  font-size: .64rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, .12);
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, .22);
+}
+
+.plat-source-tag.is-vault {
+  background: rgba(245, 158, 11, .14);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, .34);
+}
+
+.plat-source-tag.is-ok {
+  background: rgba(16, 185, 129, .14);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, .32);
+}
+
+.plat-card-v3 .plat-item-note {
+  font-size: .78rem;
+  color: #94a3b8;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.plat-card-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex: none;
+}
+
+.plat-card-cta .plat-btn {
+  background: rgba(232, 196, 106, .12);
+  border: 1px solid rgba(232, 196, 106, .34);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-weight: 800;
+}
+
+.plat-card-cta .plat-btn:hover {
+  background: rgba(232, 196, 106, .24);
+  border-color: #e8c46a;
+}
+
+.plat-card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: rgba(4, 7, 15, .55);
+  border-top: 1px solid rgba(148, 163, 184, .1);
+}
+
+.plat-foot-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: .74rem;
+}
+
+.plat-metric-vol {
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.plat-metric-vol.is-hot {
+  color: #fdba74;
+  font-weight: 700;
+}
+
+.plat-metric-max {
+  color: #d8b4fe;
+}
+
+.plat-metric-max b {
+  color: #f3e8ff;
+}
+
+.plat-metric-max em {
+  font-style: normal;
+  color: #4ade80;
+  font-weight: 700;
+  margin-left: 3px;
+}
+
+.plat-metric-spread {
+  color: #94a3b8;
+}
+
+.plat-metric-spread.pos {
+  color: #4ade80;
+  font-weight: 700;
+}
+
+.plat-foot-link {
+  background: transparent;
+  border: none;
+  color: #e8c46a;
+  font-size: .74rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+
+.plat-foot-link:hover {
+  text-decoration: underline;
+}
+
+.live-micro {
+  font-size: .64rem;
+  color: #34d399;
+  font-weight: 700;
+  letter-spacing: .02em;
+}
+
+/* Rutas v3 */
+.plat-level-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(13, 19, 34, .7);
+  border: 1px solid rgba(148, 163, 184, .14);
+}
+
+.plat-route-v3 {
+  border-color: rgba(148, 163, 184, .18) !important;
+}
+
+.plat-route-v3:hover {
+  border-color: rgba(232, 196, 106, .38) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .48) !important;
+}
+
+.plat-range-pill {
+  font-size: .76rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(232, 196, 106, .14);
+  color: #fde68a;
+  border: 1px solid rgba(232, 196, 106, .34);
+}
+
+.plat-route-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0 0 14px 0;
+}
+
+.plat-meta-box {
+  background: rgba(7, 11, 22, .65);
+  border: 1px solid rgba(148, 163, 184, .12);
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+
+.plat-meta-box span {
+  display: block;
+  font-size: .7rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #94a3b8;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+
+.plat-meta-box b {
+  font-size: .86rem;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.plat-strategy-v3 {
+  margin-top: 14px;
+  padding: 13px 16px;
+  border-radius: 12px;
+  background: rgba(232, 196, 106, .06);
+  border: 1px solid rgba(232, 196, 106, .2);
+  border-left: 3px solid #e8c46a;
+}
+
+.plat-strat-kicker {
+  display: block;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: #e8c46a;
+  margin-bottom: 4px;
+}
+
+.plat-strategy-v3 p {
+  margin: 0;
+  font-size: .88rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+/* Weekly Rivens Grid */
+.plat-rivens-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 11px;
+}
+
+.plat-riven-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: rgba(8, 12, 24, .78);
+  border: 1px solid rgba(168, 85, 247, .24);
+  color: var(--txt);
+  text-decoration: none;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+
+.plat-riven-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(232, 196, 106, .5);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
+  text-decoration: none;
+}
+
+.plat-riven-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.plat-riven-info b {
+  display: block;
+  font-size: .92rem;
+  color: #f8fafc;
+}
+
+.plat-riven-price {
+  text-align: right;
+  flex: none;
+}
+
+.plat-riven-price small {
+  display: block;
+  font-size: .7rem;
+}
+
+@media (max-width: 720px) {
+  .plat-hero-v3 {
+    padding: 16px 18px;
+  }
+  .plat-results-v3 .plat-items-grid,
+  .plat-grid-v3 {
+    grid-template-columns: 1fr;
+  }
+  .plat-search-wrap {
+    max-width: 100%;
+  }
+}

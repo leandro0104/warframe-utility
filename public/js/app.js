@@ -1,7 +1,7 @@
 import { $, D, P } from './util.js';
 import './ui.js';
 import * as V1 from './views1.js?v=26.5';
-import * as V2 from './views2.js?v=26.5';
+import * as V2 from './views2.js?v=26.7';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=26.4';
 import { tennoToolsMainView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=26.3';
 

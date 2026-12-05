@@ -1,184 +1,187 @@
-// Datos de la Guía de Platino Rápido (Métodos y Precios Meta Actualizados)
+// Datos estructurales de la Guía de Platino Rápido
+// Todos los precios, rangos R0/R5/R10 y volúmenes diarios se sincronizan en vivo desde warframe.market y DE.
 
 export const PLAT_CATEGORIES = [
-  { id: 'routes', label: '⭐ Rutas por Nivel', desc: 'Los mejores métodos según tu nivel de juego y equipamiento actual.' },
-  { id: 'mods', label: '🪙 Mods de Alta Demanda', desc: 'Los mods que se venden en minutos: Corruptos, Aumentos, Galvanizados y Prime.' },
-  { id: 'primes', label: '💎 Sets & Basura Prime', desc: 'Sets completos más buscados y cómo vender Prime Junk para Baro Ki’Teer.' },
-  { id: 'arcanes', label: '🔮 Arcanos Cotizados', desc: 'Desde Energizar Arcano en Eidolons y Vosfor hasta Zariman y Sanctum.' },
-  { id: 'special', label: '⚔️ Necramechs & Liches', desc: 'Voidrig para la Nueva Guerra, partes Vandal y comercio de armas Kuva/Tenet.' },
-  { id: 'tips', label: '💡 Consejos de Venta Rápida', desc: 'Reglas de oro de warframe.market para vender sin perder tiempo en el chat.' },
+  { id: 'radar', label: '🔥 Radar Hoy', desc: 'Resumen ejecutivo de lo más rentable en este momento.' },
+  { id: 'routes', label: '⭐ Rutas', desc: 'Los mejores métodos por nivel con precios y demanda diaria reales en vivo.' },
+  { id: 'mods', label: '🪙 Mods', desc: 'Corruptos, Aumentos, Galvanizados, Arconte y Prime con ganancia real R0 → R10.' },
+  { id: 'primes', label: '💎 Primes & Junk', desc: 'Top Sets Prime de hoy y tabla de Prime Junk calculada con precios reales.' },
+  { id: 'arcanes', label: '🔮 Arcanos', desc: 'Precios reales R0 y R5 de Eidolon, Zariman y Sanctum Anatomica.' },
+  { id: 'special', label: '⚔️ Especiales & Rivens', desc: 'Voidrig, armas Vandal y los Rivens mejor pagados esta semana (DE oficial).' },
+  { id: 'tips', label: '💡 Consejos', desc: 'Reglas prácticas de warframe.market para vender rápido sin perder platino.' },
 ];
 
 export const PLAT_ROUTES = [
   {
+    id: 'corrupt',
+    liveGroup: 'corrupt',
     level: 'Principiante',
     badgeClass: 'ok',
     title: 'Bóvedas Orokin en Deimos (Mods Corruptos)',
-    potential: '80 a 140 pl / hora',
     location: 'Deimos · Horend (Captura) o Terrorem (Supervivencia)',
-    gear: 'Titania, Wukong o Limbo con las 4 Llaves de Dragón equipadas en la rueda de consumibles',
-    desc: 'Es el mejor método sin requisitos de nivel alto del juego. Las 4 llaves reducen tu escudo, velocidad, daño y salud, pero en misiones de Deimos de nivel bajo se completan en 1-2 minutos. Al abrir la bóveda obtienes un mod corrupto garantizado.',
+    gear: 'Titania o Wukong con las 4 Llaves de Dragón equipadas en la rueda de consumibles',
+    desc: 'El método más accesible y constante sin requisitos de nivel alto. Las partidas de Captura en Deimos toman 1 a 2 minutos y cada bóveda garantiza un mod corrupto con rotación diaria altísima en warframe.market.',
     items: [
-      { name: 'Rabia Ciega (Blind Rage)', slug: 'blind_rage', estPl: '15 – 25 pl (100 pl R10)', note: 'Fuerza extrema. Venta inmediata en minutos.' },
-      { name: 'Intolerante (Narrow Minded)', slug: 'narrow_minded', estPl: '18 – 25 pl (110 pl R10)', note: 'Duración máxima. Indispensable para decenas de Warframes.' },
-      { name: 'Fortaleza Transitoria (Transient Fortitude)', slug: 'transient_fortitude', estPl: '15 – 22 pl (95 pl R10)', note: 'Fuerza sin gran pérdida de duración.' },
-      { name: 'Ampliado (Overextended)', slug: 'overextended', estPl: '15 – 22 pl (90 pl R10)', note: 'Rango máximo para habilidades de área.' },
-      { name: 'Experiencia Fugaz (Fleeting Expertise)', slug: 'fleeting_expertise', estPl: '15 – 20 pl', note: 'Eficiencia de habilidad para nukers.' },
-      { name: 'Retardo Crítico (Critical Delay)', slug: 'critical_delay', estPl: '15 – 25 pl', note: 'Probabilidad crítica esencial para rifles primarios.' },
-      { name: 'Aceleración Vil (Vile Acceleration)', slug: 'vile_acceleration', estPl: '15 – 20 pl', note: 'Cadencia de fuego sin retroceso excesivo.' }
+      { name: 'Escudos Catalizadores (Catalyzing Shields)', slug: 'catalyzing_shields', note: 'Esencial para Shield Gating en Steel Path. Demanda altísima.' },
+      { name: 'Rabia Ciega (Blind Rage)', slug: 'blind_rage', note: 'Fuerza máxima de habilidad. R10 multiplica su valor con Endo.' },
+      { name: 'Intolerante (Narrow Minded)', slug: 'narrow_minded', note: 'Duración máxima. Indispensable en decenas de Warframes.' },
+      { name: 'Fortaleza Transitoria (Transient Fortitude)', slug: 'transient_fortitude', note: 'Fuerza alta con mínima penalización. Muy líquido.' },
+      { name: 'Ampliado (Overextended)', slug: 'overextended', note: 'Rango máximo para habilidades de área y nukers.' },
+      { name: 'Experiencia Fugaz (Fleeting Expertise)', slug: 'fleeting_expertise', note: 'Eficiencia máxima para builds de spam de habilidades.' },
+      { name: 'Retardo Crítico (Critical Delay)', slug: 'critical_delay', note: 'Probabilidad crítica clave para rifles primarios.' },
+      { name: 'Aceleración Vil (Vile Acceleration)', slug: 'vile_acceleration', note: 'Cadencia de fuego meta en armas Incarnon y rifles.' },
     ],
-    strategy: 'Únete a partidas o hazlas en solitario con Titania o Wukong (que ignoran las penalizaciones de velocidad). En 1 hora sacas de 10 a 15 llaves. Si te sobran créditos y Endo, maxearlos a rango 10 quintuplica su precio de 20 pl a 100+ pl.'
+    strategy: 'Haz Captura en Horend con Titania (su vuelo ignora la penalización de velocidad de la llave). En 1 hora sacas 12 a 15 mods. Si tienes Endo y créditos sobrantes, subir Rabia Ciega / Intolerante / Fortaleza Transitoria a Rango 10 multiplica tu ganancia neta.',
   },
   {
+    id: 'syndicates',
+    liveGroup: 'syndicates',
     level: 'Principiante',
     badgeClass: 'ok',
-    title: 'Aumentos de Sindicatos (Ganancia Pasiva Diaria)',
-    potential: '30 a 50 pl / día pasivo',
-    location: 'Cualquier misión normal ganando afinidad para tus sindicatos aliados',
-    gear: 'Cualquier Warframe con el emblema de tu Sindicato equipado',
-    desc: 'Cada día acumulas reputación jugando cualquier modo. Con 25.000 puntos de reputación compras 1 mod de aumento de Warframe. Con 3 sindicatos aliados en rango 5, puedes generar 2 a 3 mods diarios sin esfuerzo adicional.',
+    title: 'Aumentos de Sindicatos (Ingreso Pasivo Diario)',
+    location: 'Cualquier misión ganando reputación diaria de tus 3 sindicatos aliados',
+    gear: 'Cualquier Warframe con lealtad jurada en Sindicatos a Rango 5',
+    desc: 'Mientras juegas cualquier modo acumulas reputación diaria automática. Cada 25.000 puntos compras un mod de aumento de Warframe que se vende en minutos sin farmear misiones extra.',
     items: [
-      { name: 'Domo estrangulador robador (Pilfering Strangledome)', slug: 'pilfering_strangledome', estPl: '12 – 18 pl', note: 'Aumento de Khora más vendido del juego.' },
-      { name: 'Látigo garra acumulativo (Accumulating Whipclaw)', slug: 'accumulating_whipclaw', estPl: '12 – 18 pl', note: 'Aumento de daño de Khora.' },
-      { name: 'Despojar (Despoil)', slug: 'despoil', estPl: '10 – 15 pl', note: 'Aumento de Nekros indispensable para botín.' },
-      { name: 'Vals de Mesa (Mesa\'s Waltz)', slug: 'mesas_waltz', estPl: '12 – 18 pl', note: 'Movilidad para Pacificador de Mesa.' },
-      { name: 'Espada Cromática (Chromatic Blade)', slug: 'chromatic_blade', estPl: '12 – 18 pl', note: 'Aumento rey para Excalibur.' },
-      { name: 'Niebla de la Sombra (Shadow Haze)', slug: 'shadow_haze', estPl: '14 – 20 pl', note: 'Aumento crítico para Sevagoth.' },
-      { name: 'Guerra Eterna (Eternal War)', slug: 'eternal_war', estPl: '12 – 16 pl', note: 'Duración infinita de Grito de Guerra de Valkyr.' }
+      { name: 'Domo estrangulador robador (Pilfering Strangledome)', slug: 'pilfering_strangledome', note: 'Aumento de Khora más pedido para farmeo.' },
+      { name: 'Látigo garra acumulativo (Accumulating Whipclaw)', slug: 'accumulating_whipclaw', note: 'Escalado de daño de Khora en endgame.' },
+      { name: 'Despojar (Despoil)', slug: 'despoil', note: 'Aumento de Nekros indispensable para escuadrones de botín.' },
+      { name: 'Vals de Mesa (Mesa\'s Waltz)', slug: 'mesas_waltz', note: 'Movilidad durante Pacificador de Mesa.' },
+      { name: 'Espada Cromática (Chromatic Blade)', slug: 'chromatic_blade', note: 'Aumento rey para Excalibur.' },
+      { name: 'Niebla de la Sombra (Shadow Haze)', slug: 'shadow_haze', note: 'Crítico masivo en área para Sevagoth.' },
+      { name: 'Guerra Eterna (Eternal War)', slug: 'eternal_war', note: 'Duración infinita de Grito de Guerra de Valkyr.' },
     ],
-    strategy: 'Publica en warframe.market que vendes cualquier mod de aumento de tus sindicatos. Cuando alguien te compre uno, simplemente ve al repetidor, cómpralo y entrégalo al instante.'
+    strategy: 'No compres los mods por adelantado: publícalos en warframe.market y, cuando un jugador te escriba, ve a la consola de Sindicatos del Orbitador, cómpralo en 5 segundos y entrégalo.',
   },
   {
+    id: 'primes',
+    liveGroup: 'primes',
+    dynamicPrimes: true,
     level: 'Intermedio',
     badgeClass: 'type',
-    title: 'Apertura de Reliquias & Fisuras del Vacío (Sets Prime)',
-    potential: '100 a 250 pl / hora',
-    location: 'Fisuras de Captura, Exterminio o Supervivencia (Lith / Meso / Neo / Axi)',
-    gear: 'Warframe rápido (Gauss, Volt, Titania) y escuadrón de 4 jugadores',
-    desc: 'La forma más clásica y consistente de hacer platino en Warframe. Al abrir reliquias en grupo siempre tienes 4 recompensas a elegir. Juntar sets completos de Warframes y armas Prime te da precios entre 50 y 300 pl por set.',
-    items: [
-      { name: 'Glaive Prime Set', slug: 'glaive_prime_set', estPl: '280 – 350 pl', note: 'Arma cuerpo a cuerpo más cara y destructiva del juego.' },
-      { name: 'Saryn Prime Set', slug: 'saryn_prime_set', estPl: '100 – 140 pl', note: 'La Warframe nuker más buscada.' },
-      { name: 'Volt Prime Set', slug: 'volt_prime_set', estPl: '120 – 160 pl', note: 'Rey de Eidolons y velocidad.' },
-      { name: 'Khora Prime Set', slug: 'khora_prime_set', estPl: '70 – 95 pl', note: 'Reina del botín y farmeo.' },
-      { name: 'Gauss Prime Set', slug: 'gauss_prime_set', estPl: '65 – 85 pl', note: 'Altísima demanda constante.' },
-      { name: 'Wisp Prime Set', slug: 'wisp_prime_set', estPl: '55 – 75 pl', note: 'Soporte universal meta.' },
-      { name: 'Revenant Prime Set', slug: 'revenant_prime_set', estPl: '50 – 70 pl', note: 'Inmortalidad para principiantes y expertos.' },
-      { name: 'Braton Prime Set', slug: 'braton_prime_set', estPl: '35 – 50 pl', note: 'Sube de valor por su versión Incarnon.' },
-      { name: 'Latron Prime Set', slug: 'latron_prime_set', estPl: '50 – 70 pl', note: 'Muy cotizado por su adaptador Incarnon.' }
-    ],
-    strategy: 'No vendas partes sueltas: un set completo vale 30% a 50% más que la suma de sus partes. Usa "Radshares" (4 jugadores con la misma reliquia refinada a Radiante) para asegurar las partes doradas de 100 ducados.'
+    title: 'Apertura de Reliquias & Fisuras del Vacío (Sets Prime en Vivo)',
+    location: 'Fisuras rápidas (Captura / Exterminio) y Cascada del Vacío Omnia (Zariman)',
+    gear: 'Warframe rápido (Titania, Gauss, Volt) en escuadrón público de 4 jugadores',
+    desc: 'El motor clásico de platino en Warframe. Abriendo reliquias en grupo siempre eliges entre 4 recompensas. Abajo se muestran automáticamente los sets Prime más rentables y demandados HOY en warframe.market.',
+    items: [],
+    strategy: 'Cuando te falte 1 sola pieza barata para completar un set, cómprala y vende el SET COMPLETO: suele pagarse mejor y venderse mucho más rápido que piezas sueltas. Usa "Radshares" (4 reliquias Radiantes iguales) para asegurar piezas doradas.',
   },
   {
+    id: 'galvanized',
+    liveGroup: 'galvanized',
     level: 'Intermedio',
     badgeClass: 'type',
     title: 'Arbitrajes: Mods Galvanizados + Endo Ayatan',
-    potential: '70 a 120 pl / hora + 20.000 Endo',
-    location: 'Nodos de Alertas de Arbitraje (Rotación cada hora)',
-    gear: 'Cualquier Warframe tanque o con Shield Gate (Kullervo, Revenant, Rhino, Dante)',
-    desc: 'Los Arbitrajes premian con Esencia de Vitus por cada ronda completada. Con 20 esencias de Vitus compras un mod Galvanizado con los Árbitros de Hexis en cualquier repetidor. Además, llueven Esculturas Ayatan completas para llenar de Endo tus propios mods.',
+    location: 'Alerta de Arbitraje (cambia de nodo cada hora)',
+    gear: 'Warframe resistente o con Shield Gate (Revenant, Dante, Kullervo, Gauss)',
+    desc: 'Los Arbitrajes entregan Esencia de Vitus por cada rotación. Con 20 Esencias compras un mod Galvanizado en los Árbitros de Hexis (Repetidor), mientras acumulas Esculturas Ayatan para maxear mods R10.',
     items: [
-      { name: 'Difusión Galvanizada (Galvanized Diffusion)', slug: 'galvanized_diffusion', estPl: '15 – 25 pl', note: 'Disparo múltiple para secundarias. Venta permanente.' },
-      { name: 'Cámara Galvanizada (Galvanized Chamber)', slug: 'galvanized_chamber', estPl: '15 – 25 pl', note: 'Disparo múltiple indispensable para rifles primarios.' },
-      { name: 'Infierno Galvanizado (Galvanized Hell)', slug: 'galvanized_hell', estPl: '15 – 25 pl', note: 'Disparo múltiple esencial para escopetas.' },
-      { name: 'Aptitud Galvanizada (Galvanized Aptitude)', slug: 'galvanized_aptitude', estPl: '15 – 22 pl', note: 'Multiplicador de daño por estado en rifles.' },
-      { name: 'Disparo Galvanizado (Galvanized Shot)', slug: 'galvanized_shot', estPl: '15 – 22 pl', note: 'Multiplicador de daño por estado en secundarias.' },
-      { name: 'Perspicacia Galvanizada (Galvanized Savvy)', slug: 'galvanized_savvy', estPl: '15 – 20 pl', note: 'Multiplicador de daño por estado en escopetas.' }
+      { name: 'Difusión Galvanizada (Galvanized Diffusion)', slug: 'galvanized_diffusion', note: 'Multidisparo obligatorio para secundarias.' },
+      { name: 'Cámara Galvanizada (Galvanized Chamber)', slug: 'galvanized_chamber', note: 'Multidisparo obligatorio para rifles.' },
+      { name: 'Infierno Galvanizado (Galvanized Hell)', slug: 'galvanized_hell', note: 'Multidisparo esencial para escopetas.' },
+      { name: 'Aptitud Galvanizada (Galvanized Aptitude)', slug: 'galvanized_aptitude', note: 'Daño multiplicativo por estado en rifles.' },
+      { name: 'Disparo Galvanizado (Galvanized Shot)', slug: 'galvanized_shot', note: 'Daño por estado en secundarias.' },
+      { name: 'Perspicacia Galvanizada (Galvanized Savvy)', slug: 'galvanized_savvy', note: 'Daño por estado en escopetas.' },
     ],
-    strategy: 'En una sesión de 30 a 45 minutos de supervivencia o excavación en arbitraje acumulas 40 a 60 esencias de Vitus (= 2 a 3 mods galvanizados = 40 a 60 pl) más 3 o 4 esculturas Ayatan (10.000 a 15.000 de Endo).'
+    strategy: 'Aprovecha el Endo de las Esculturas Ayatan para subir tus mods Galvanizados a Rango 10: compara abajo el precio real en vivo de R0 frente a R10 para elegir el que más ganancia deje hoy.',
   },
   {
+    id: 'zariman',
+    liveGroup: 'arcanes',
     level: 'Intermedio',
     badgeClass: 'type',
-    title: 'Arcanos de Zariman (Chrysalith / Cavallero)',
-    potential: '120 a 180 pl / semana por 15 min al día',
-    location: 'Zariman del Diez-Cero (Contratos de Plumas y Voces)',
-    gear: 'Cualquier Warframe para completar contratos de nivel 5 en 2-3 minutos',
-    desc: 'Cavallero en Chrysalith vende los arcanos más populares del juego moderno por reputación de sindicato de Zariman. No requieren cacerías complejas ni Camino de Acero, solo hacer un par de contratos diarios rápidos.',
+    title: 'Cascada del Vacío & Arcanos de Zariman (Chrysalith)',
+    location: 'Zariman del Diez-Cero · Cascada del Vacío (Fisura Omnia SP) y Contratos de Cavallero',
+    gear: 'Warframe meta para Cascada + Operador con Amp 177/747 y Madurai',
+    desc: 'Cascada del Vacío en Camino de Acero (especialmente cuando coincide con Fisura Omnia) es considerado el farm #1 del juego: obtienes simultáneamente arcanos de Zariman, partes Prime y Esencia de Acero.',
     items: [
-      { name: 'Muda Aumentada (Molt Augmented)', slug: 'molt_augmented', estPl: '15 – 20 pl c/u (110 – 140 pl R5)', note: 'El arcano de Fuerza más usado de todo Warframe.' },
-      { name: 'Eficiencia de Muda (Molt Efficiency)', slug: 'molt_efficiency', estPl: '12 – 18 pl c/u (80 – 110 pl R5)', note: 'Duración constante mientras haya escudos activos.' },
-      { name: 'Fulgor de Cascadia (Cascadia Flare)', slug: 'cascadia_flare', estPl: '10 – 15 pl c/u (70 – 100 pl R5)', note: '+480% daño con secundarias al causar daño ígneo.' }
+      { name: 'Muda Aumentada (Molt Augmented)', slug: 'molt_augmented', note: 'El arcano de Fuerza más usado de todo Warframe.' },
+      { name: 'Eficiencia de Muda (Molt Efficiency)', slug: 'molt_efficiency', note: 'Duración constante mientras mantengas escudos.' },
+      { name: 'Fulgor de Cascadia (Cascadia Flare)', slug: 'cascadia_flare', note: '+480% daño en secundarias con estados ígneos.' },
     ],
-    strategy: 'Haz contratos que otorguen Plumas de Pináculo. Con 10.000 de reputación compras un arcano suelto. Junta 21 unidades para subirlo a Rango 5 (R5) y véndelo de golpe en warframe.market por 110-140 pl.'
+    strategy: 'Junta 21 copias para vender en Rango 5 (R5) — siempre revisa abajo el comparativo en vivo entre precio R0 y R5, y disuelve arcanos baratos sobrantes en Vosfor con Loid.',
   },
   {
+    id: 'sanctum',
+    liveGroup: 'arcanes',
     level: 'Avanzado',
     badgeClass: 'vault',
     title: 'Sanctum Anatomica: Arcanos Melee & Disolución Vosfor',
-    potential: '150 a 350 pl / hora',
-    location: 'Laboratorios Albrecht en Deimos / Cavia',
-    gear: 'Warframe de alto daño para Camino de Acero (Dante, Saryn, Mesa, Kullervo)',
-    desc: 'Los laboratorios de Albrecht son la mina de oro moderna de Warframe. Puedes farmear los codiciados arcanos de cuerpo a cuerpo (*Melee Influence, Crescendo, Duplicate*) o disolver todos los arcanos sobrantes de Acólitos en Vosfor con Loid para comprar paquetes de arcanos de Eidolon.',
+    location: 'Laboratorios Albrecht en Deimos (Cavia / Arquimedia Profunda / Loid)',
+    gear: 'Warframe de alto DPS en Camino de Acero (Dante, Saryn, Kullervo, Sevagoth)',
+    desc: 'Células de Netra, Arquimedia Profunda y reputación de Cavia entregan los arcanos cuerpo a cuerpo del meta moderno. Además, Loid permite convertir arcanos sobrantes en Vosfor para abrir colecciones de Eidolon.',
     items: [
-      { name: 'Influencia Melee (Melee Influence)', slug: 'melee_influence', estPl: '25 – 40 pl c/u (250 – 350 pl R5)', note: 'El arcano cuerpo a cuerpo más poderoso del meta actual.' },
-      { name: 'Crescendo Melee (Melee Crescendo)', slug: 'melee_crescendo', estPl: '35 – 50 pl c/u (400 – 600 pl R5)', note: 'Combo x12 permanente. Precio altísimo.' },
-      { name: 'Duplicado Melee (Melee Duplicate)', slug: 'melee_duplicate', estPl: '35 – 50 pl c/u (400 – 550 pl R5)', note: 'Duplica golpes críticos amarillos garantizados.' },
-      { name: 'Fortificador Secundario (Secondary Fortifier)', slug: 'secondary_fortifier', estPl: '15 – 25 pl c/u (150 – 200 pl R5)', note: 'Roba Sobreguardia de Eximus con cada disparo.' }
+      { name: 'Crescendo Melee (Melee Crescendo)', slug: 'melee_crescendo', note: 'Combo x12 permanente para armas de ataque pesado.' },
+      { name: 'Duplicado Melee (Melee Duplicate)', slug: 'melee_duplicate', note: 'Duplica golpes críticos amarillos garantizados.' },
+      { name: 'Influencia Melee (Melee Influence)', slug: 'melee_influence', note: 'Arcano cuerpo a cuerpo más usado en limpieza de salas.' },
+      { name: 'Fortificador Secundario (Secondary Fortifier)', slug: 'secondary_fortifier', note: 'Roba Sobreguardia de Eximus al disparar.' },
     ],
-    strategy: 'Disolución de Arcanos con Loid: Si tienes 50 o 100 arcanos de Acólitos de Camino de Acero que no usas, disuélvelos en Vosfor. Con 200 Vosfor compras un paquete de colección Eidolon: tienes probabilidad de sacar Energizar Arcano (50 pl cada uno) sin pisar las llanuras nocturnas.'
+    strategy: 'Crescendo y Duplicado solo caen en Células de Netra / Arquimedia / Vosfor, manteniendo precios mucho más altos que los comprables por reputación. Disuelve tus arcanos sobrantes de Acólitos en paquetes Eidolon con Loid.',
   },
   {
+    id: 'eidolons',
+    liveGroup: 'arcanes',
     level: 'Avanzado',
     badgeClass: 'vault',
-    title: 'Cacería de Tridolon (Llanuras de Eidolon Nocturnas)',
-    potential: '200 a 600 pl / noche de caza (según drops)',
-    location: 'Tierra · Llanuras de Eidolon (Fase Nocturna de 50 minutos)',
-    gear: 'Volt Prime (escudos eléctricos), Madurai (Contaminación del Vacío), Sniper Rubico Prime o Zenith, Necramech Voidrig',
-    desc: 'Capturar la tríada de Eidolons (Teralyst, Gantulyst, Hydrolyst) otorga esquirlas de enfoque y arcanos legendarios. Un buen escuadrón hace entre 4x3 y 6x3 cazas por noche (4 a 6 tríadas completas en 50 minutos).',
+    title: 'Cacería de Tridolon & Paquetes Eidolon (Vosfor)',
+    location: 'Tierra · Llanuras de Eidolon (Fase Nocturna de 50 min) o Disolución Vosfor',
+    gear: 'Volt Prime, Madurai, Rubico Prime / Zenith / Voidrig',
+    desc: 'Capturar la tríada de Eidolons (Teralyst, Gantulyst, Hydrolyst) o abrir paquetes de colección Eidolon con Vosfor entrega los arcanos legendarios más líquidos del juego.',
     items: [
-      { name: 'Energizar Arcano (Arcane Energize)', slug: 'arcane_energize', estPl: '45 – 55 pl c/u (850 – 1.100 pl R5)', note: 'El arcano más codiciado de la historia del juego.' },
-      { name: 'Gracia Arcana (Arcane Grace)', slug: 'arcane_grace', estPl: '20 – 30 pl c/u (350 – 500 pl R5)', note: 'Regeneración masiva de salud para tanques.' },
-      { name: 'Barrera Arcana (Arcane Barrier)', slug: 'arcane_barrier', estPl: '15 – 25 pl c/u (250 – 350 pl R5)', note: 'Recarga instantánea de escudos al recibir daño.' }
+      { name: 'Energizar Arcano (Arcane Energize)', slug: 'arcane_energize', note: 'El arcano legendario con mayor demanda histórica.' },
+      { name: 'Gracia Arcana (Arcane Grace)', slug: 'arcane_grace', note: 'Regeneración masiva de salud para tanques.' },
+      { name: 'Barrera Arcana (Arcane Barrier)', slug: 'arcane_barrier', note: 'Recarga instantánea de escudos al recibir daño.' },
     ],
-    strategy: 'Aprovecha los fines de semana o eventos donde el mercado compra sets completos de Energizar Arcano. Si te sale un solo Energizar, ya amortizaste la noche con 50 pl directos.'
+    strategy: 'Revisa el Radar en Vivo arriba para saber exactamente cuántos minutos quedan de Noche en Cetus. Vender el set completo a Rango 5 suele tener liquidez diaria muy alta.',
   },
-  {
-    level: 'Avanzado',
-    badgeClass: 'vault',
-    title: 'Comercio de Liches Kuva & Hermanas de Parvos',
-    potential: '80 a 250 pl por Lich convertido',
-    location: 'Sistema Kuva / Proxima Corpus',
-    gear: 'Warframe versátil para cazar murmullos y mods Réquiem en Fisuras',
-    desc: 'Los jugadores pagan platino alto para comprar Liches Kuva o Hermanas de Parvos que tengan un arma con bonificación elemental alta (55% a 60%) o que posean una Efímera elemental exclusiva (ej. Efímera Venganza Tóxica o Carga Eléctrica).',
-    items: [
-      { name: 'Lich Kuva con Efímera Elemental', slug: 'kuva_bramma', estPl: '80 – 150 pl', note: 'Cualquier arma que venga con Efímera garantiza venta rápida.' },
-      { name: 'Arma Kuva / Tenet al 55% - 60% Elemental', slug: 'kuva_zarr', estPl: '100 – 200 pl', note: 'Ahorra semanas de fusión de valencia a los compradores.' }
-    ],
-    strategy: 'Al derrotar al Lich en Saturno Proxima, elígelo siempre como CONVERTIR (no matar). Esto genera un objeto de intercambio en el Dojo que puedes comerciar en el bazar o publicar en warframe.market bajo la sección de Liches.'
-  }
+];
+
+export const EXTRA_MODS_LIVE = [
+  { name: 'Continuidad Arconte (Archon Continuity)', slug: 'archon_continuity', note: 'Guarnición de Kahl. Añade corrosivo al aplicar toxina.', from: 'Kahl (Stock)' },
+  { name: 'Estirar Arconte (Archon Stretch)', slug: 'archon_stretch', note: 'Guarnición de Kahl. Regenera energía con daño eléctrico.', from: 'Kahl (Stock)' },
+  { name: 'Intensificación Arconte (Archon Intensify)', slug: 'archon_intensify', note: 'Guarnición de Kahl. +30% Fuerza extra al curar salud.', from: 'Kahl (Stock)' },
+  { name: 'Vitalidad Arconte (Archon Vitality)', slug: 'archon_vitality', note: 'Guarnición de Kahl. Duplica procs de Calor en habilidades.', from: 'Kahl (Stock)' },
+  { name: 'Flujo Prime (Primed Flow)', slug: 'primed_flow', note: 'Baro Ki’Teer. Energía máxima masiva para casi todo Warframe.', from: 'Baro Ki’Teer' },
+  { name: 'Continuidad Prime (Primed Continuity)', slug: 'primed_continuity', note: 'Baro Ki’Teer. +55% duración de habilidad.', from: 'Baro Ki’Teer' },
+  { name: 'Destroza Objetivos Prime (Primed Target Cracker)', slug: 'primed_target_cracker', note: 'Baro Ki’Teer. Daño crítico clave en secundarias.', from: 'Baro Ki’Teer' },
+  { name: 'Gambito de Pistola Prime (Primed Pistol Gambit)', slug: 'primed_pistol_gambit', note: 'Baro Ki’Teer. Probabilidad crítica clave en secundarias.', from: 'Baro Ki’Teer' },
+];
+
+export const SPECIAL_PLAT_ITEMS = [
+  { name: 'Set de Necramech Voidrig Completo', slug: 'voidrig_set', note: 'Requisito para La Nueva Guerra. Compradores constantes cada día.' },
+  { name: 'Braton Vandal Set', slug: 'braton_vandal_set', note: 'Masacre en el Santuario Élite (Rotación C). Gran valor por rareza.' },
+  { name: 'Lato Vandal Set', slug: 'lato_vandal_set', note: 'Masacre en el Santuario Élite (Rotación C). Muy cotizado por coleccionistas.' },
 ];
 
 export const PRIME_JUNK_RATES = [
-  { tier: 'Bronce (Común - 15 Ducados)', ratio: '6 partes por 6 a 10 pl', perPart: '1 a 1.5 pl', tip: 'Venta rápida masiva durante viernes de Baro.' },
-  { tier: 'Plata (Poco Común - 45 Ducados)', ratio: '6 partes por 12 a 18 pl', perPart: '2 a 3 pl', tip: 'Muy buscada por coleccionistas de ducados.' },
-  { tier: 'Oro (Raro - 100 Ducados)', ratio: '6 partes por 30 a 45 pl', perPart: '5 a 8 pl cada una', tip: 'Los compradores de chat pagan hasta 8 pl por cada pieza dorada para sacar ducados rápidos.' }
+  { tier: 'Bronce (Común · 15 Ducados)', ducats: 15, tip: 'Venta masiva en lotes de 6 cuando llega Baro Ki’Teer.' },
+  { tier: 'Plata (Poco Común · 45 Ducados)', ducats: 45, tip: 'Muy buscada para completar ducados rápidos.' },
+  { tier: 'Oro (Raro · 100 Ducados)', ducats: 100, tip: 'Antes de vender como Junk, revisa si la pieza vale más en warframe.market.' },
 ];
 
 export const PLAT_TIPS = [
   {
     title: '1. Usa siempre warframe.market (No pierdas horas en el chat)',
-    body: 'El chat de comercio está lleno de compradores que ofrecen 50% menos del valor real para revender. En warframe.market puedes listar todos tus artículos, poner tu estado en "Online in Game", y los compradores te enviarán susurros automáticos directamente al juego mientras tú juegas misiones.'
+    body: 'El chat de comercio suele ofrecer entre 30% y 50% menos del valor real. En warframe.market publicas tus ítems en estado "Online in Game" y recibes susurros automáticos mientras sigues farmeando misiones.',
   },
   {
-    title: '2. Pon precios 1 pl por debajo de los desconectados',
-    body: 'Si el vendedor conectado más barato tiene Rabia Ciega a 20 pl, colócalo a 19 pl. Tu anuncio saldrá al tope de la lista y te llegará un susurro para comprarlo en menos de 3 minutos.'
+    title: '2. Iguala o baja 1 pl respecto al vendedor conectado más barato',
+    body: 'El volumen diario real manda: si un mod tiene más de 100 ventas diarias y lo pones 1 pl por debajo del vendedor conectado más barato, se vende en pocos minutos.',
   },
   {
-    title: '3. El truco de vender Sets Completos vs Partes Sueltas',
-    body: 'Vender las 4 partes de Khora Prime sueltas te dará unos 45 pl. Pero si te tomas 15 minutos en conseguir la pieza que te falta para vender el "Khora Prime Set", su precio salta a 80 pl. Los compradores pagan un sobreprecio enorme por no tener que comerciar 4 veces.'
+    title: '3. Compara Set Completo vs Piezas Sueltas en vivo',
+    body: 'Muchos compradores pagan un sobreprecio por ahorrarse 4 intercambios separados. En la pestaña Sets & Basura Prime puedes ver la diferencia exacta en platino hoy entre vender el set completo o las piezas sueltas.',
   },
   {
-    title: '4. El momento exacto de Baro Ki’Teer (Los viernes cada 14 días)',
-    body: 'Guarda tus partes Prime comunes y poco comunes. El viernes que llega Baro, el chat se llena de compradores buscando "Prime Junk" con platino en mano. Es el momento donde puedes vender 50 partes de basura que no usabas y hacerte 100 pl en 10 minutos.'
+    title: '4. Aprovecha el pico de Baro Ki’Teer cada 14 días',
+    body: 'Los viernes que llega Baro Ki’Teer se dispara la demanda de Prime Junk (lotes de 6 piezas por ducados). Usa el Radar en Vivo para saber exactamente cuándo llega y vender tu stock acumulado.',
   },
   {
-    title: '5. Invierte tu Endo: Maxear mods a Rango 10 multiplica x5 su valor',
-    body: 'Un mod corrupto como Intolerante o Rabia Ciega cuesta 20 pl a rango 0. Si juegas Arbitrajes o Vodyanoi Rathuum y tienes 30.000 de Endo, súbelo a Rango 10: pasa a valer entre 100 y 120 pl. Estás convirtiendo tu Endo en platino puro.'
+    title: '5. Convierte Endo sobrante en Platino (R0 → R10)',
+    body: 'En la pestaña Mods en Vivo puedes ver el margen real de hoy entre el precio sin subir (R0) y maxeado (R10) para elegir el mod que mayor platino te devuelva por tu Endo.',
   },
   {
-    title: '6. El set de Necramech Voidrig para jugadores que hacen Nueva Guerra',
-    body: 'Cientos de jugadores nuevos llegan al punto de la aventura "La Nueva Guerra" y se topan con el requisito obligatorio de tener un Necramech Voidrig. Para no farmear minería en Deimos durante semanas, compran el set de Voidrig por 70 a 90 pl. Fabricar sets de Voidrig es una fuente constante de platino.'
-  }
+    title: '6. Disuelve Arcanos baratos en Vosfor (Sanctum Anatomica)',
+    body: 'Si acumulas arcanos comunes de Acólitos de Camino de Acero, disuélvelos con Loid en Vosfor y canjea colecciones de Eidolon o Necralisk/Duviri según los arcanos R5 mejor pagados hoy.',
+  },
 ];
-

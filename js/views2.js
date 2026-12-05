@@ -3,9 +3,10 @@ import { openModal } from './ui.js';
 import { TIERS, TIER_COLORS } from './tiers.js';
 import { FRAME_BUILDS, WEAPON_BUILDS } from './builds.js?v=26.3';
 import { DARK_SECTOR_SURVIVALS, RESOURCE_GUIDE } from './darksector.js';
-import { PLAT_CATEGORIES, PLAT_ROUTES, PRIME_JUNK_RATES, PLAT_TIPS } from './platData.js?v=26.3';
+import { PLAT_CATEGORIES, PLAT_ROUTES, EXTRA_MODS_LIVE, SPECIAL_PLAT_ITEMS, PRIME_JUNK_RATES, PLAT_TIPS } from './platData.js?v=26.7';
 import { renderRivenStrategyView } from './rivenStrategy.js?v=26.3';
-import { TYPE_ES } from './lang.js';
+import { TYPE_ES, translateNode } from './lang.js';
+import { fetchWorldState, formatCountdown } from './viewStatus.js?v=26.4';
 
 const catImg = (name) => (D.cat[name] ? imgC(D.cat[name].img) : '');
 
@@ -1165,204 +1166,689 @@ export function rivens(root) {
   renderRivenStrategyView(root, 'torid');
 }
 
-// ========================= PLAT GUIDE (CONSEGUIR PLATINO RÁPIDO) =========================
+// ========================= PLAT GUIDE (CONSEGUIR PLATINO RÁPIDO EN VIVO) =========================
+const platLiveCache = {
+  items: {},
+  loadedGroups: new Set(),
+  pendingGroups: new Set(),
+  updatedAt: null,
+};
+
 export function platGuide(root) {
-  const S = { tab: 'routes', q: '' };
+  const S = { tab: 'radar', q: '', modSort: 'r0', primeSort: 'hot', level: 'all' };
+  let wsState = null;
+  let weeklyRivens = [];
+  let loadingLive = false;
 
   root.innerHTML = `
-    <section class="page-head">
-      <h1>💰 Conseguir Platino Rápido</h1>
-      <p>Estrategias confirmadas al meta actual de Warframe para ganar platino de forma constante y rápida. Descubre qué mods, sets prime, arcanos y armas farmear, cuánto platino recibirás y consulta los precios en vivo de <b>warframe.market</b>.</p>
+    <section class="plat-hero-v3">
+      <div class="plat-hero-copy">
+        <span class="plat-eyebrow">💰 MERCADO EN VIVO · WARFRAME.MARKET & DIGITAL EXTREMES</span>
+        <h1>Conseguir Platino Rápido</h1>
+        <p>Precios reales de ventas cerradas (48h) en <b>Rango 0</b> y <b>Rango Máximo</b>, volumen diario real y radar en vivo del servidor para farmear siempre lo que más rinde hoy.</p>
+      </div>
+      <div class="prime-sync-panel" id="plat-sync-panel"></div>
     </section>
-    <div class="toolbar">
-      <div class="seg wrap" id="plat-seg">
+
+    <!-- RADAR EN TIEMPO REAL DEL SERVIDOR -->
+    <section class="plat-radar-shell" id="plat-server-radar">
+      <div class="plat-radar-grid">
+        <div class="plat-radar-card"><span class="muted small">⏳ Consultando estado del servidor en vivo…</span></div>
+      </div>
+    </section>
+
+    <!-- NAVEGACIÓN ELEGANTE + BUSCADOR -->
+    <div class="plat-nav-v3">
+      <div class="seg wrap plat-seg-v3" id="plat-seg">
         ${PLAT_CATEGORIES.map((c) => `<button data-tab="${c.id}" class="${c.id === S.tab ? 'on' : ''}">${esc(c.label)}</button>`).join('')}
       </div>
-      <input type="search" placeholder="Buscar método, mod, set prime o arcano…" data-k="q">
+      <div class="plat-search-wrap">
+        <input type="search" placeholder="🔍 Buscar mod, set prime, arcano, ruta o riven…" data-k="q">
+      </div>
     </div>
-    <div class="results" id="plat-results"></div>
+
+    <div class="results plat-results-v3" id="plat-results"></div>
   `;
+
+  async function ensureGroups(groups, force = false) {
+    const toLoad = groups.filter((g) => force || (!platLiveCache.loadedGroups.has(g) && !platLiveCache.pendingGroups.has(g)));
+    if (!toLoad.length) return;
+    loadingLive = true;
+    renderSyncPanel();
+    for (const g of toLoad) {
+      platLiveCache.pendingGroups.add(g);
+      try {
+        const r = await fetch(`/api/plat-live?group=${encodeURIComponent(g)}${force ? '&refresh=1' : ''}`, {
+          cache: force ? 'no-store' : 'default',
+        });
+        if (r.ok) {
+          const j = await r.json();
+          if (j?.items) {
+            Object.assign(platLiveCache.items, j.items);
+            platLiveCache.loadedGroups.add(g);
+            platLiveCache.updatedAt = j.meta?.updatedAt || new Date().toISOString();
+            for (const [slug, st] of Object.entries(j.items)) {
+              if (st.r0 != null) {
+                P.prices[slug] = { ...(P.prices[slug] || {}), s: st.r0, vol: Math.round(st.totalVol || 0), live: true, t: Date.now() };
+              }
+            }
+          }
+        }
+      } catch {}
+      platLiveCache.pendingGroups.delete(g);
+      if (root.isConnected) draw();
+    }
+    loadingLive = false;
+    if (root.isConnected) renderSyncPanel();
+  }
+
+  async function loadServerAndRivens(force = false) {
+    fetchWorldState().then((ws) => {
+      wsState = ws;
+      if (root.isConnected) renderServerRadar();
+    }).catch(() => {});
+
+    try {
+      if (!force && officialTiersCache?.categories) {
+        extractWeeklyRivens(officialTiersCache);
+      } else {
+        const r = await fetch('/api/tiers' + (force ? '?refresh=1' : ''));
+        if (r.ok) {
+          const j = await r.json();
+          if (j?.categories) {
+            officialTiersCache = j;
+            extractWeeklyRivens(j);
+          }
+        }
+      }
+      if (root.isConnected) draw();
+    } catch {}
+  }
+
+  function extractWeeklyRivens(tiersPayload) {
+    const all = [
+      ...(tiersPayload.categories.primary || []).map((x) => ({ ...x, slot: 'Primaria' })),
+      ...(tiersPayload.categories.secondary || []).map((x) => ({ ...x, slot: 'Secundaria' })),
+      ...(tiersPayload.categories.melee || []).map((x) => ({ ...x, slot: 'Melee' })),
+    ];
+    const seen = new Set();
+    const out = [];
+    all
+      .filter((x) => (x.rivenPop || 0) >= 8 && (x.rivenAvg || 0) >= 120)
+      .sort((a, b) => (b.rivenAvg * Math.sqrt(b.rivenPop)) - (a.rivenAvg * Math.sqrt(a.rivenPop)))
+      .forEach((x) => {
+        const fam = x.name.toLowerCase().replace(/^(kuva|tenet|coda|sancti|prisma|rakta|secura|synoid|telos|vaykor)\s+/i, '').replace(/\s+(prime|wraith|vandal)$/i, '').trim();
+        if (seen.has(fam)) return;
+        seen.add(fam);
+        out.push(x);
+      });
+    weeklyRivens = out.slice(0, 15);
+  }
+
+  function renderSyncPanel() {
+    const panel = $('#plat-sync-panel', root);
+    if (!panel) return;
+    const ts = platLiveCache.updatedAt || P.meta?.updatedAt;
+    let timeTxt = '';
+    if (ts) {
+      try {
+        timeTxt = new Intl.DateTimeFormat('es-CL', {
+          timeZone: 'America/Santiago',
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).format(new Date(ts)) + ' hrs (CL)';
+      } catch {}
+    }
+    const countLive = Object.keys(platLiveCache.items).length + (P.meta?.liveCount || 0);
+    const isLive = countLive > 0;
+    panel.innerHTML = `
+      <div class="prime-sync-badge ${isLive ? 'is-live' : ''}">
+        <span class="${isLive ? 'live-pulse' : 'sync-dot-warn'}"></span>
+        <div>
+          <b>${loadingLive ? 'Sincronizando ventas 48h…' : isLive ? 'Precios reales en vivo (48h)' : 'Sincronizando warframe.market…'}</b>
+          <small>${isLive ? `warframe.market + DE · ${timeTxt}` : 'Consultando mercado en vivo'}</small>
+        </div>
+      </div>
+      <button class="btn ghost prime-refresh-btn" id="btn-refresh-plat" ${loadingLive ? 'disabled' : ''}>${loadingLive ? '⏳ Cargando…' : '🔄 Actualizar'}</button>
+    `;
+  }
+
+  function renderServerRadar() {
+    const box = $('#plat-server-radar', root);
+    if (!box || !wsState) return;
+    const now = Date.now();
+
+    const activeFissures = (wsState.fissures || []).filter((f) => f.expiry && new Date(f.expiry).getTime() > now);
+    const isCascade = (f) => /cascade|cascada/i.test(f.missionType || '') || /tuvul/i.test(f.node || '');
+    const spCascade = activeFissures.find((f) => isCascade(f) && f.isHard);
+    const normCascade = activeFissures.find((f) => isCascade(f) && !f.isHard);
+
+    const cetus = wsState.cetusCycle || {};
+    const isNight = cetus.isDay === false;
+
+    const baro = wsState.voidTrader || {};
+    const baroTarget = baro.active ? baro.expiry : baro.activation;
+
+    const arby = wsState.arbitration || {};
+
+    // Recomendación inteligente automática según lo que está activo en el servidor ahora mismo
+    let recIcon = '💎';
+    let recTitle = 'Abre Reliquias o Bóvedas en Deimos';
+    let recDetail = 'Buen momento para farmear Sets Prime de alta demanda o Mods Corruptos de venta rápida.';
+    if (spCascade) {
+      recIcon = '🔥';
+      recTitle = '¡Cascada del Vacío (Camino de Acero) activa ahora!';
+      recDetail = 'Aprovecha ahora: farmeas Arcanos de Zariman + partes Prime + Esencia de Acero al mismo tiempo.';
+    } else if (isNight) {
+      recIcon = '🌙';
+      recTitle = 'Fase Nocturna en Cetus activa ahora';
+      recDetail = 'Ideal para cacería de Tridolon (Arcanos legendarios) mientras dure la noche.';
+    } else if (baro.active) {
+      recIcon = '🪙';
+      recTitle = 'Baro Ki’Teer está en el Repetidor ahora';
+      recDetail = 'Momento pico para vender tu Basura Prime (Prime Junk) por platino inmediato.';
+    } else if (normCascade) {
+      recIcon = '🌀';
+      recTitle = 'Cascada del Vacío activa en Zariman';
+      recDetail = 'Excelente para acumular Arcanos de Zariman y abrir reliquias rápido.';
+    }
+
+    box.innerHTML = `
+      <div class="plat-rec-banner">
+        <span class="plat-rec-ico">${recIcon}</span>
+        <div class="plat-rec-text">
+          <span class="plat-rec-kicker">RECOMENDACIÓN AHORA MISMO</span>
+          <b>${esc(recTitle)}</b>
+          <span class="muted small"> — ${esc(recDetail)}</span>
+        </div>
+        <a href="#/status" class="plat-rec-link">Ver Estado en Vivo →</a>
+      </div>
+
+      <div class="plat-radar-grid">
+        <a href="#/status" class="plat-radar-card ${spCascade ? 'is-hot' : normCascade ? 'is-ok' : ''}">
+          <div class="radar-top">
+            <span class="radar-title">🌀 Cascada del Vacío</span>
+            <span class="radar-pill ${spCascade ? 'hot' : normCascade ? 'ok' : ''}">${spCascade ? 'SP ACTIVA' : normCascade ? 'ACTIVA' : 'En espera'}</span>
+          </div>
+          <b>${spCascade ? 'Camino de Acero activo' : normCascade ? 'Fisura Normal activa' : 'Sin fisura en Zariman'}</b>
+          <small class="muted">${(spCascade || normCascade) ? `Quedan <span class="radar-cd" data-expiry="${esc((spCascade || normCascade).expiry)}">${formatCountdown((spCascade || normCascade).expiry)}</span>` : 'Rota automáticamente cada hora'}</small>
+        </a>
+
+        <a href="#/status" class="plat-radar-card ${isNight ? 'is-hot' : ''}">
+          <div class="radar-top">
+            <span class="radar-title">🌙 Cetus · Eidolons</span>
+            <span class="radar-pill ${isNight ? 'hot' : ''}">${isNight ? 'NOCHE' : 'Día'}</span>
+          </div>
+          <b>${isNight ? 'Tridolon disponible' : 'Esperando noche'}</b>
+          <small class="muted">${cetus.expiry ? `${isNight ? 'Termina en' : 'Noche en'} <span class="radar-cd" data-expiry="${esc(cetus.expiry)}">${formatCountdown(cetus.expiry)}</span>` : 'Ciclo de Llanuras'}</small>
+        </a>
+
+        <a href="#/status" class="plat-radar-card ${baro.active ? 'is-gold' : ''}">
+          <div class="radar-top">
+            <span class="radar-title">🪙 Baro Ki’Teer</span>
+            <span class="radar-pill ${baro.active ? 'gold' : ''}">${baro.active ? 'EN REPETIDOR' : 'En viaje'}</span>
+          </div>
+          <b>${baro.active ? 'Pico de Prime Junk' : 'Guarda Basura Prime'}</b>
+          <small class="muted">${baroTarget ? `${baro.active ? 'Se va en' : 'Llega en'} <span class="radar-cd" data-expiry="${esc(baroTarget)}">${formatCountdown(baroTarget)}</span>` : 'Cada 14 días'}</small>
+        </a>
+
+        <a href="#/status" class="plat-radar-card is-ok">
+          <div class="radar-top">
+            <span class="radar-title">⚡ Arbitraje actual</span>
+            <span class="radar-pill ok">Vitus + Endo</span>
+          </div>
+          <b>${esc(translateNode(arby.node || 'Mapa Estelar'))}</b>
+          <small class="muted">${esc(arby.type || 'Misión Infinita')}${arby.expiry ? ` · <span class="radar-cd" data-expiry="${esc(arby.expiry)}">${formatCountdown(arby.expiry)}</span>` : ''}</small>
+        </a>
+      </div>
+    `;
+  }
+
+  function getTopPrimeSetsLive(limit = 12, sortMode = 'hot') {
+    const sets = (D.primes || []).filter((s) => s.slug && price(s.slug) > 0).map((s) => {
+      const sp = price(s.slug);
+      const vol = P.prices[s.slug]?.vol || 0;
+      const sum = s.parts.reduce((a, p) => a + (price(p.slug) || 0), 0);
+      const spread = sum > 0 ? sp - sum : 0;
+      const hotScore = sp * Math.sqrt(Math.max(vol, 1));
+      return { s, sp, vol, sum, spread, hotScore };
+    });
+    sets.sort((a, b) => {
+      if (sortMode === 'price') return b.sp - a.sp;
+      if (sortMode === 'vol') return b.vol - a.vol || b.sp - a.sp;
+      if (sortMode === 'spread') return b.spread - a.spread || b.sp - a.sp;
+      return b.hotScore - a.hotScore;
+    });
+    return sets.slice(0, limit);
+  }
+
+  function computeLivePrimeJunk(ducatTier) {
+    const pricesList = [];
+    for (const s of (D.primes || [])) {
+      for (const p of (s.parts || [])) {
+        if (p.d === ducatTier) {
+          const pr = price(p.slug);
+          if (pr && pr > 0) pricesList.push(pr);
+        }
+      }
+    }
+    if (!pricesList.length) return null;
+    pricesList.sort((a, b) => a - b);
+    const slice = pricesList.slice(0, Math.max(5, Math.floor(pricesList.length * 0.25)));
+    const avgLow = Math.round((slice.reduce((a, b) => a + b, 0) / slice.length) * 10) / 10;
+    const perPartMin = Math.max(1, Math.floor(avgLow));
+    const perPartMax = Math.max(perPartMin + 1, Math.ceil(avgLow + (ducatTier === 100 ? 2 : 1)));
+    return {
+      perPart: `${perPartMin} – ${perPartMax} pl`,
+      batch6: `${perPartMin * 6} – ${perPartMax * 6} pl`,
+      floorSample: avgLow,
+    };
+  }
 
   function renderItemChip(item) {
     const slug = item.slug;
     const it = slug ? D.mk[slug] : null;
-    const imgSrc = slugImg(slug) || (item.name ? modImg(item.name) : '');
-    const p = slug ? price(slug) : null;
+    const imgSrc = item.imgOverride || slugImg(slug) || (item.name ? modImg(item.name) : '');
+    const live = slug ? platLiveCache.items[slug] : null;
+    const p = live?.r0 ?? (slug ? price(slug) : null);
+    const vol = live?.totalVol ?? (slug ? (P.prices[slug]?.vol || 0) : 0);
     const nameEs = it?.n ? t(it.n, item.name) : item.name;
+    const hasMax = live && live.maxRank != null && live.maxPrice != null && live.maxPrice > (p || 0);
+    const isArcane = live?.maxRank === 5 && /arcane|molt|cascadia|melee_|secondary_/i.test(slug || '');
+    const endoDelta = (hasMax && !isArcane && p != null) ? (live.maxPrice - p) : null;
 
     return `
-      <div class="plat-item-chip">
-        <div class="plat-item-left">
-          ${img(imgSrc, 'plat-item-img', nameEs)}
-          <div class="plat-item-info">
-            <div class="plat-item-title-row">
+      <div class="plat-card-v3">
+        <div class="plat-card-main">
+          <div class="plat-card-art">
+            ${img(imgSrc, 'plat-item-img', nameEs)}
+          </div>
+          <div class="plat-card-body">
+            <div class="plat-card-title-row">
               <span class="plat-item-name">${esc(nameEs)}</span>
+              ${item.from ? `<span class="plat-source-tag">${esc(item.from)}</span>` : ''}
             </div>
             <p class="plat-item-note">${esc(item.note || '')}</p>
           </div>
+          <div class="plat-card-cta">
+            ${slug ? platBtn(slug, p, '') : ''}
+            <small class="${live?.live || P.prices[slug]?.live ? 'live-micro' : 'muted'}">${live?.live ? '● R0 · 48h' : P.prices[slug]?.live ? '● En vivo' : 'Ver ofertas'}</small>
+          </div>
         </div>
-        <div class="plat-item-right">
-          <span class="plat-item-est" title="Rango de precio estimado en el mercado">${esc(item.estPl || item.pl || '')}</span>
-          ${slug ? platBtn(slug, p, ' Ver ofertas') : ''}
+        ${(vol > 0 || hasMax) ? `
+          <div class="plat-card-foot">
+            <div class="plat-foot-metrics">
+              ${vol > 0 ? `<span class="plat-metric-vol ${vol >= 60 ? 'is-hot' : ''}" title="Ventas cerradas promedio por día en warframe.market">🔥 ${fmt(Math.round(vol))}/día</span>` : ''}
+              ${hasMax ? `<span class="plat-metric-max" title="Precio real en rango máximo (ventas cerradas 48h)">★ R${live.maxRank}: <b>${fmt(live.maxPrice)}p</b>${endoDelta && endoDelta > 10 ? ` <em>+${fmt(endoDelta)}p Endo</em>` : ''}</span>` : ''}
+            </div>
+            ${slug ? `<button class="plat-foot-link" data-act="orders" data-slug="${esc(slug)}">Ofertas ↗</button>` : ''}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function renderPrimeSetChip(entry) {
+    const { s, sp, vol, sum, spread } = entry;
+    const setNameEs = t(s.set, s.set);
+    const setImgSrc = slugImg(s.slug) || (s.img ? imgC(s.img) : '');
+    return `
+      <div class="plat-card-v3 is-prime-card">
+        <div class="plat-card-main">
+          <div class="plat-card-art is-gold">
+            ${img(setImgSrc, 'plat-item-img', setNameEs)}
+          </div>
+          <div class="plat-card-body">
+            <div class="plat-card-title-row">
+              <span class="plat-item-name">${esc(setNameEs)}</span>
+              <span class="plat-source-tag ${s.vaulted ? 'is-vault' : 'is-ok'}">${s.vaulted ? '🔒 Vaulted' : 'Disponible'}</span>
+            </div>
+            <p class="plat-item-note">Set completo · ${s.parts.length} componentes</p>
+          </div>
+          <div class="plat-card-cta">
+            ${platBtn(s.slug, sp, '')}
+            <small class="live-micro">● En vivo</small>
+          </div>
+        </div>
+        <div class="plat-card-foot">
+          <div class="plat-foot-metrics">
+            ${vol > 0 ? `<span class="plat-metric-vol ${vol >= 40 ? 'is-hot' : ''}">🔥 ${fmt(vol)} ventas hoy</span>` : ''}
+            ${sum > 0 ? `<span class="plat-metric-spread ${spread > 0 ? 'pos' : ''}">Piezas: ${fmt(sum)}p ${spread !== 0 ? `(${spread > 0 ? '+' : ''}${spread}p)` : ''}</span>` : ''}
+          </div>
+          <button class="plat-foot-link" data-act="orders" data-slug="${esc(s.slug)}">Ofertas ↗</button>
         </div>
       </div>
     `;
   }
 
+  function routeLiveRangeBadge(route) {
+    if (route.dynamicPrimes) {
+      const top = getTopPrimeSetsLive(8, 'hot');
+      if (!top.length) return 'Precios en vivo';
+      const minP = Math.min(...top.map((x) => x.sp));
+      const maxP = Math.max(...top.map((x) => x.sp));
+      return `💰 Sets hoy: ${fmt(minP)} – ${fmt(maxP)} pl`;
+    }
+    const vals = (route.items || []).map((it) => platLiveCache.items[it.slug]?.r0 ?? price(it.slug)).filter((v) => v != null && v > 0);
+    const maxVals = (route.items || []).map((it) => platLiveCache.items[it.slug]?.maxPrice).filter((v) => v != null && v > 0);
+    const totalVol = (route.items || []).reduce((acc, it) => acc + (platLiveCache.items[it.slug]?.totalVol || 0), 0);
+    if (!vals.length) return 'Consultando mercado…';
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    const maxHi = maxVals.length ? Math.max(...maxVals) : null;
+    return `💰 Hoy R0: ${lo}–${hi}p${maxHi ? ` · Hasta ${maxHi}p max` : ''}${totalVol >= 20 ? ` · 🔥 ${fmt(Math.round(totalVol))} ventas/día` : ''}`;
+  }
+
   function draw() {
+    renderSyncPanel();
     const q = norm(S.q);
     const container = $('#plat-results', root);
     let html = '';
 
-    if (S.tab === 'routes') {
+    if (S.tab === 'radar') {
+      ensureGroups(['corrupt', 'arcanes']);
+      const topPrimes = getTopPrimeSetsLive(6, 'hot');
+      const allLiveMods = [
+        ...PLAT_ROUTES.filter((r) => r.liveGroup === 'corrupt' || r.liveGroup === 'galvanized').flatMap((r) => r.items),
+        ...EXTRA_MODS_LIVE,
+      ];
+      const topMods = allLiveMods
+        .map((m) => ({ ...m, _p: platLiveCache.items[m.slug]?.r0 ?? price(m.slug) ?? 0, _vol: platLiveCache.items[m.slug]?.totalVol ?? 0, _max: platLiveCache.items[m.slug]?.maxPrice ?? 0 }))
+        .sort((a, b) => (b._max || b._p) * Math.sqrt(Math.max(b._vol, 1)) - (a._max || a._p) * Math.sqrt(Math.max(a._vol, 1)))
+        .slice(0, 6);
+
+      const arcaneItems = PLAT_ROUTES.filter((r) => r.liveGroup === 'arcanes').flatMap((r) => r.items);
+      const topArcanes = arcaneItems
+        .map((a) => ({ ...a, _r5: platLiveCache.items[a.slug]?.maxPrice ?? (price(a.slug) || 0), _vol: platLiveCache.items[a.slug]?.totalVol ?? 0 }))
+        .sort((a, b) => b._r5 - a._r5)
+        .slice(0, 6);
+
+      html = `
+        <div class="plat-radar-sections">
+          <article class="card wide">
+            <header class="plat-sec-head">
+              <div>
+                <h3>💎 Top 6 Sets Prime Más Rentables HOY (Precio × Demanda real)</h3>
+                <p class="muted small">Calculado en vivo con los precios y volumen de ventas completadas hoy en warframe.market.</p>
+              </div>
+              <button class="btn ghost small-btn" data-jump-tab="primes">Ver todos + Prime Junk →</button>
+            </header>
+            <div class="plat-items-grid">${topPrimes.map(renderPrimeSetChip).join('')}</div>
+          </article>
+
+          <article class="card wide">
+            <header class="plat-sec-head">
+              <div>
+                <h3>🪙 Top Mods Más Líquidos & Ganancia con Endo (48h reales)</h3>
+                <p class="muted small">Incluye precio en vivo R0, precio real maxeado a R10 y ventas reales por día.</p>
+              </div>
+              <button class="btn ghost small-btn" data-jump-tab="mods">Ver todos los Mods →</button>
+            </header>
+            <div class="plat-items-grid">${topMods.map(renderItemChip).join('')}</div>
+          </article>
+
+          <article class="card wide">
+            <header class="plat-sec-head">
+              <div>
+                <h3>🔮 Top Arcanos Mejor Pagados Hoy (R0 y R5 reales)</h3>
+                <p class="muted small">Precios reales cerrados en las últimas 48h de Eidolon, Sanctum Anatomica y Zariman.</p>
+              </div>
+              <button class="btn ghost small-btn" data-jump-tab="arcanes">Ver todos los Arcanos →</button>
+            </header>
+            <div class="plat-items-grid">${topArcanes.map(renderItemChip).join('')}</div>
+          </article>
+
+          ${weeklyRivens.length ? `
+            <article class="card wide">
+              <header class="plat-sec-head">
+                <div>
+                  <h3>🌀 Top 6 Rivens Mejor Pagados ESTA SEMANA (Registro Oficial DE)</h3>
+                  <p class="muted small">Datos oficiales semanales de Digital Extremes (<code>weeklyRivensPC.json</code>). Si te sale un Riven de estas armas, vale una fortuna.</p>
+                </div>
+                <button class="btn ghost small-btn" data-jump-tab="special">Ver Top 15 Rivens →</button>
+              </header>
+              <div class="plat-rivens-grid">
+                ${weeklyRivens.slice(0, 6).map((rv, idx) => `
+                  <a class="plat-riven-card" href="#/rivens">
+                    <span class="rank-pill ${idx < 3 ? 'rank-' + (idx + 1) : ''}">#${idx + 1}</span>
+                    ${img(catImg(rv.name), 'plat-item-img', rv.name)}
+                    <div class="plat-riven-info">
+                      <b>${esc(t(rv.name, rv.name))}</b>
+                      <small class="muted">${esc(rv.slot)} · 🔥 Pop ${rv.rivenPop}</small>
+                    </div>
+                    <div class="plat-riven-price">
+                      <span class="plat"><b>~${fmt(rv.rivenAvg)}</b><i class="coin"></i></span>
+                      <small class="muted">mediana ${fmt(rv.rivenMed)}p</small>
+                    </div>
+                  </a>
+                `).join('')}
+              </div>
+            </article>
+          ` : ''}
+        </div>
+      `;
+    } else if (S.tab === 'routes') {
+      ensureGroups(['corrupt', 'syndicates', 'galvanized', 'arcanes']);
       const filteredRoutes = PLAT_ROUTES.filter((r) => {
+        if (S.level !== 'all' && r.level !== S.level) return false;
         if (!q) return true;
         return norm(r.title).includes(q) || norm(r.desc).includes(q) || norm(r.location).includes(q) || (r.items || []).some((it) => norm(it.name).includes(q));
       });
 
-      html = filteredRoutes.map((r) => `
-        <article class="card wide plat-route-card">
+      const levelFilterBar = `
+        <div class="plat-level-bar">
+          <span class="muted small">Filtrar por tu nivel:</span>
+          <div class="seg" id="plat-level-seg">
+            <button data-lv="all" class="${S.level === 'all' ? 'on' : ''}">Todos</button>
+            <button data-lv="Principiante" class="${S.level === 'Principiante' ? 'on' : ''}">🌱 Principiante</button>
+            <button data-lv="Intermedio" class="${S.level === 'Intermedio' ? 'on' : ''}">⚡ Intermedio</button>
+            <button data-lv="Avanzado" class="${S.level === 'Avanzado' ? 'on' : ''}">🔥 Avanzado</button>
+          </div>
+        </div>
+      `;
+
+      html = levelFilterBar + (filteredRoutes.map((r) => `
+        <article class="card wide plat-route-card plat-route-v3">
           <header class="plat-route-header">
-            <div>
+            <div class="plat-route-head-left">
               <div class="meta">
                 <span class="badge ${r.badgeClass}">${esc(r.level)}</span>
-                <span class="badge ok">${esc(r.potential)}</span>
+                <span class="plat-range-pill">${esc(routeLiveRangeBadge(r))}</span>
               </div>
               <h3>${esc(r.title)}</h3>
-              <p class="plat-route-location">📍 <b>Ubicación:</b> ${esc(r.location)}</p>
-              <p class="plat-route-gear">🛡️ <b>Equipamiento sugerido:</b> ${esc(r.gear)}</p>
             </div>
           </header>
 
           <p class="plat-route-desc">${esc(r.desc)}</p>
 
-          <div class="plat-items-section-title">📦 Artículos destacados de este farmeo:</div>
-          <div class="plat-items-grid">
-            ${(r.items || []).map(renderItemChip).join('')}
+          <div class="plat-route-meta-grid">
+            <div class="plat-meta-box"><span>📍 Ubicación</span><b>${esc(r.location)}</b></div>
+            <div class="plat-meta-box"><span>🛡️ Equipamiento ideal</span><b>${esc(r.gear)}</b></div>
           </div>
 
-          <div class="build-strategy-box plat-strategy-box">
-            <h4>💡 Estrategia de Venta & Consejo Pro (eduiy16)</h4>
+          <div class="plat-items-section-title">Artículos clave · precios reales hoy</div>
+          <div class="plat-items-grid plat-grid-v3">
+            ${r.dynamicPrimes
+              ? getTopPrimeSetsLive(8, 'hot').map(renderPrimeSetChip).join('')
+              : (r.items || []).map(renderItemChip).join('')}
+          </div>
+
+          <div class="plat-strategy-v3">
+            <span class="plat-strat-kicker">💡 ESTRATEGIA DE OPTIMIZACIÓN</span>
             <p>${esc(r.strategy)}</p>
           </div>
         </article>
-      `).join('') || '<div class="notice">No se encontraron rutas con ese término de búsqueda.</div>';
+      `).join('') || '<div class="notice">No se encontraron rutas con ese filtro.</div>');
     } else if (S.tab === 'mods') {
-      const modRoutes = PLAT_ROUTES.filter(r => r.title.includes('Mods') || r.title.includes('Sindicatos') || r.title.includes('Arbitrajes'));
+      ensureGroups(['corrupt', 'syndicates', 'galvanized', 'primed']);
       const allModItems = [];
-      modRoutes.forEach(r => {
-        (r.items || []).forEach(it => {
-          if (!allModItems.some(x => x.slug === it.slug)) allModItems.push({ ...it, from: r.title });
+      PLAT_ROUTES.filter((r) => ['corrupt', 'syndicates', 'galvanized'].includes(r.liveGroup)).forEach((r) => {
+        (r.items || []).forEach((it) => {
+          if (!allModItems.some((x) => x.slug === it.slug)) allModItems.push({ ...it, from: r.title.split(':')[0].split('(')[0].trim() });
         });
       });
-      const additionalMods = [
-        { name: 'Continuidad Arconte (Archon Continuity)', slug: 'archon_continuity', estPl: '20 – 35 pl', note: 'Romper Narmer / Kahl. Añade corrosivo a toxina.', from: 'Guarnición de Kahl' },
-        { name: 'Estirar Arconte (Archon Stretch)', slug: 'archon_stretch', estPl: '25 – 40 pl', note: 'Genera energía con daño eléctrico.', from: 'Guarnición de Kahl' },
-        { name: 'Intensificación Arconte (Archon Intensify)', slug: 'archon_intensify', estPl: '25 – 40 pl', note: '+30% de Fuerza adicional al curar aliados.', from: 'Guarnición de Kahl' },
-        { name: 'Vitalidad Arconte (Archon Vitality)', slug: 'archon_vitality', estPl: '20 – 35 pl', note: 'Duplica los estados de Fuego.', from: 'Guarnición de Kahl' },
-        { name: 'Flujo Prime (Primed Flow)', slug: 'primed_flow', estPl: '45 – 70 pl (250 – 350 pl R10)', note: 'Baro Ki’Teer. Triplica la energía máxima.', from: 'Baro Ki’Teer' },
-        { name: 'Continuidad Prime (Primed Continuity)', slug: 'primed_continuity', estPl: '45 – 70 pl (250 – 350 pl R10)', note: 'Baro Ki’Teer. +55% duración de habilidad.', from: 'Baro Ki’Teer' },
-        { name: 'Destroza Objetivos Prime (Primed Target Cracker)', slug: 'primed_target_cracker', estPl: '40 – 60 pl (220 – 300 pl R10)', note: 'Daño crítico vital para pistolas.', from: 'Baro Ki’Teer' },
-        { name: 'Gambito de Pistola Prime (Primed Pistol Gambit)', slug: 'primed_pistol_gambit', estPl: '40 – 60 pl (220 – 300 pl R10)', note: 'Probabilidad crítica para pistolas.', from: 'Baro Ki’Teer' }
-      ];
-      additionalMods.forEach(m => allModItems.push(m));
+      EXTRA_MODS_LIVE.forEach((m) => {
+        if (!allModItems.some((x) => x.slug === m.slug)) allModItems.push(m);
+      });
 
-      const filtered = allModItems.filter(m => !q || norm(m.name).includes(q) || norm(m.note).includes(q) || norm(m.from || '').includes(q));
+      let filtered = allModItems.filter((m) => !q || norm(m.name).includes(q) || norm(m.note).includes(q) || norm(m.from || '').includes(q));
+      filtered.sort((a, b) => {
+        const la = platLiveCache.items[a.slug];
+        const lb = platLiveCache.items[b.slug];
+        const pa = la?.r0 ?? price(a.slug) ?? 0;
+        const pb = lb?.r0 ?? price(b.slug) ?? 0;
+        if (S.modSort === 'endo') {
+          const ea = (la?.maxPrice && pa) ? (la.maxPrice - pa) : 0;
+          const eb = (lb?.maxPrice && pb) ? (lb.maxPrice - pb) : 0;
+          return eb - ea || pb - pa;
+        }
+        if (S.modSort === 'vol') return (lb?.totalVol || 0) - (la?.totalVol || 0) || pb - pa;
+        if (S.modSort === 'max') return (lb?.maxPrice || pb) - (la?.maxPrice || pa);
+        return pb - pa;
+      });
 
       html = `
         <article class="card wide">
-          <header><div><h3>🪙 Mods Más Rentables & de Venta Inmediata</h3><p class="muted small">Estos mods siempre tienen cientos de compradores buscando en warframe.market. Subirlos a Rango 10 con Endo multiplica su valor x5.</p></div></header>
-          <div class="plat-items-grid">
-            ${filtered.map(renderItemChip).join('')}
-          </div>
+          <header class="plat-sec-head">
+            <div>
+              <h3>🪙 Mods Más Rentables en Vivo (Ventas cerradas 48h)</h3>
+              <p class="muted small">Compara en tiempo real el precio R0, el precio maxeado a R10 y cuántas copias se venden al día para convertir tu Endo en platino.</p>
+            </div>
+            <div class="seg" id="plat-mod-sort">
+              <button data-ms="r0" class="${S.modSort === 'r0' ? 'on' : ''}">💰 Mayor R0</button>
+              <button data-ms="endo" class="${S.modSort === 'endo' ? 'on' : ''}">⚡ Mayor Ganancia Endo</button>
+              <button data-ms="vol" class="${S.modSort === 'vol' ? 'on' : ''}">🔥 Más Vendidos/día</button>
+            </div>
+          </header>
+          <div class="plat-items-grid">${filtered.map(renderItemChip).join('')}</div>
         </article>
       `;
     } else if (S.tab === 'primes') {
-      const primeRoute = PLAT_ROUTES.find(r => r.title.includes('Reliquias'));
-      const filteredSets = (primeRoute?.items || []).filter(s => !q || norm(s.name).includes(q) || norm(s.note).includes(q));
-
+      let sets = getTopPrimeSetsLive(163, S.primeSort);
+      if (q) {
+        sets = sets.filter((x) => norm(t(x.s.set, x.s.set)).includes(q) || norm(x.s.set).includes(q));
+      }
       html = `
         <article class="card wide">
-          <header><div><h3>💎 Sets Prime Más Cotizados</h3><p class="muted small">Vende siempre el SET COMPLETO (Plano principal + Chasis + Sistemas + Neurópticas) para obtener entre un 30% y 50% más de platino.</p></div></header>
-          <div class="plat-items-grid">
-            ${filteredSets.map(renderItemChip).join('')}
-          </div>
+          <header class="plat-sec-head">
+            <div>
+              <h3>💎 Sets Prime Más Rentables HOY (En Vivo)</h3>
+              <p class="muted small">Sincronizado en tiempo real con warframe.market. Compara el precio del set completo frente a la suma de sus piezas sueltas.</p>
+            </div>
+            <div class="seg" id="plat-prime-sort">
+              <button data-ps="hot" class="${S.primeSort === 'hot' ? 'on' : ''}">🔥 Top Rentables Hoy</button>
+              <button data-ps="price" class="${S.primeSort === 'price' ? 'on' : ''}">💰 Más Caros</button>
+              <button data-ps="vol" class="${S.primeSort === 'vol' ? 'on' : ''}">📈 Más Vendidos Hoy</button>
+              <button data-ps="spread" class="${S.primeSort === 'spread' ? 'on' : ''}">⚖️ Mayor Bonus Set</button>
+            </div>
+          </header>
+          <div class="plat-items-grid">${sets.slice(0, 18).map(renderPrimeSetChip).join('')}</div>
         </article>
 
         <article class="card wide">
-          <header><div><h3>⚖️ Tabla de Cotización de "Prime Junk" (Basura Prime para Baro)</h3><p class="muted small">Vende lotes de 6 partes en el chat de comercio los viernes cuando Baro Ki’Teer llega a los repetidores.</p></div></header>
+          <header>
+            <div>
+              <h3>⚖️ Cotización Real de "Prime Junk" (Calculada en Vivo Hoy)</h3>
+              <p class="muted small">Calculado automáticamente con el piso actual de precios de piezas Prime de 15, 45 y 100 ducados en warframe.market.</p>
+            </div>
+          </header>
           <table class="tbl">
-            <thead><tr><th>Rareza / Ducados</th><th>Ratio Estándar (Lote de 6 partes)</th><th>Precio Por Pieza</th><th>Consejo de Venta</th></tr></thead>
+            <thead><tr><th>Rareza / Ducados</th><th>Lote de 6 partes (Hoy)</th><th>Por pieza (Hoy)</th><th>Consejo de Venta</th></tr></thead>
             <tbody>
-              ${PRIME_JUNK_RATES.map(j => `
-                <tr>
+              ${PRIME_JUNK_RATES.map((j) => {
+                const liveJ = computeLivePrimeJunk(j.ducats);
+                return `<tr>
                   <td><b>${esc(j.tier)}</b></td>
-                  <td><span class="badge ok">${esc(j.ratio)}</span></td>
-                  <td>${esc(j.perPart)}</td>
+                  <td><span class="badge ok">${liveJ ? esc(liveJ.batch6) : 'Calculando…'}</span></td>
+                  <td><b>${liveJ ? esc(liveJ.perPart) : '—'}</b></td>
                   <td><small class="muted">${esc(j.tip)}</small></td>
-                </tr>
-              `).join('')}
+                </tr>`;
+              }).join('')}
             </tbody>
           </table>
         </article>
       `;
     } else if (S.tab === 'arcanes') {
-      const arcaneRoutes = PLAT_ROUTES.filter(r => r.title.includes('Zariman') || r.title.includes('Sanctum') || r.title.includes('Tridolon'));
+      ensureGroups(['arcanes']);
       const allArcanes = [];
-      arcaneRoutes.forEach(r => {
-        (r.items || []).forEach(it => {
-          if (!allArcanes.some(x => x.slug === it.slug)) allArcanes.push({ ...it, from: r.title });
+      PLAT_ROUTES.filter((r) => r.liveGroup === 'arcanes').forEach((r) => {
+        (r.items || []).forEach((it) => {
+          if (!allArcanes.some((x) => x.slug === it.slug)) allArcanes.push({ ...it, from: r.title.split(':')[0].split('(')[0].trim() });
         });
       });
-      const filteredArcanes = allArcanes.filter(a => !q || norm(a.name).includes(q) || norm(a.note).includes(q) || norm(a.from || '').includes(q));
+      const filteredArcanes = allArcanes
+        .filter((a) => !q || norm(a.name).includes(q) || norm(a.note).includes(q) || norm(a.from || '').includes(q))
+        .sort((a, b) => {
+          const ma = platLiveCache.items[a.slug]?.maxPrice ?? price(a.slug) ?? 0;
+          const mb = platLiveCache.items[b.slug]?.maxPrice ?? price(b.slug) ?? 0;
+          return mb - ma;
+        });
 
       html = `
         <article class="card wide">
-          <header><div><h3>🔮 Arcanos Más Valiosos de Warframe</h3><p class="muted small">Desde Energizar Arcano hasta los nuevos arcanos de Sanctum Anatomica (*Melee Influence, Crescendo, Duplicate*).</p></div></header>
-          <div class="plat-items-grid">
-            ${filteredArcanes.map(renderItemChip).join('')}
-          </div>
+          <header>
+            <div>
+              <h3>🔮 Arcanos Más Valiosos HOY (Ordenados por precio real R5)</h3>
+              <p class="muted small">Precios reales cerrados en las últimas 48h en warframe.market (R0 suelto y R5 completo de 21 copias) + ventas diarias.</p>
+            </div>
+          </header>
+          <div class="plat-items-grid">${filteredArcanes.map(renderItemChip).join('')}</div>
           <div class="build-strategy-box plat-strategy-box">
             <h4>💡 Truco de Disolución de Arcanos en Vosfor (Sanctum Anatomica)</h4>
-            <p>Habla con <b>Loid</b> en el Sanctum Anatomica de Deimos y usa la opción <i>Disolución de Arcanos</i>. Puedes desintegrar cientos de arcanos comunes de Acólitos de Camino de Acero que no uses y cambiarlos por paquetes de Arcanos de Colección de Eidolon, permitiéndote sacar <b>Energizar Arcano (50 pl cada uno)</b> sin tener que esperar la noche en las llanuras.</p>
+            <p>Habla con <b>Loid</b> en el Sanctum Anatomica de Deimos y usa <i>Disolución de Arcanos</i>. Puedes desintegrar arcanos baratos de Acólitos de Camino de Acero y canjear paquetes de colección (como <b>Eidolon</b> o <b>Necralisk</b>) según los arcanos R5 mejor pagados hoy en la lista superior.</p>
           </div>
         </article>
       `;
     } else if (S.tab === 'special') {
-      const specialItems = [
-        { name: 'Set de Necramech Voidrig Completo', slug: 'voidrig_set', estPl: '65 – 90 pl', note: 'Requisito obligatorio para la aventura La Nueva Guerra. Cientos de nuevos jugadores lo compran a diario.' },
-        { name: 'Braton Vandal Set', slug: 'braton_vandal_set', estPl: '150 – 220 pl', note: 'Masacre en el Santuario Élite (Rotación C). Muy difícil de conseguir.' },
-        { name: 'Lato Vandal Set', slug: 'lato_vandal_set', estPl: '180 – 250 pl', note: 'Masacre en el Santuario Élite (Rotación C). Alta demanda de coleccionistas.' }
-      ];
-      const filteredSpecial = specialItems.filter(s => !q || norm(s.name).includes(q) || norm(s.note).includes(q));
+      ensureGroups(['special']);
+      const filteredSpecial = SPECIAL_PLAT_ITEMS.filter((s) => !q || norm(s.name).includes(q) || norm(s.note).includes(q));
+      const filteredRivens = weeklyRivens.filter((rv) => !q || norm(rv.name).includes(q) || norm(t(rv.name, rv.name)).includes(q));
 
       html = `
         <article class="card wide">
-          <header><div><h3>⚔️ Necramechs, Armas Especiales & Liches Kuva</h3><p class="muted small">Objetos comerciales fuera de las reliquias estándar que generan cantidades masivas de platino.</p></div></header>
-          <div class="plat-items-grid">
-            ${filteredSpecial.map(renderItemChip).join('')}
-          </div>
+          <header>
+            <div>
+              <h3>⚔️ Necramechs & Armas Vandal (Precios Reales 48h)</h3>
+              <p class="muted small">Sets comerciales fuera de reliquias con precio real y volumen de ventas en warframe.market.</p>
+            </div>
+          </header>
+          <div class="plat-items-grid">${filteredSpecial.map(renderItemChip).join('')}</div>
+        </article>
 
-          <div class="two" style="margin-top:16px">
-            <div class="build-strategy-box plat-strategy-box">
-              <h4>🤖 El Negocio de los Necramechs Voidrig</h4>
-              <p>Para jugar <i>La Nueva Guerra</i>, todo jugador necesita obligatoriamente un Necramech. Farmear los minerales, peces y partes dañadas en Deimos toma días. Si compras partes dañadas baratas o las farmeas en Bóvedas de Aislamiento y las construyes, el set completo se vende instantáneamente por <b>70 a 90 pl</b>.</p>
+        <article class="card wide">
+          <header>
+            <div>
+              <h3>🌀 Top Rivens Mejor Pagados ESTA SEMANA (Digital Extremes Oficial)</h3>
+              <p class="muted small">Extraído automáticamente del reporte oficial semanal de intercambios de PC (<code>weeklyRivensPC.json</code>). Excelente referencia para saber qué Rivens velados/rolados dejarse para vender caro.</p>
             </div>
-            <div class="build-strategy-box plat-strategy-box">
-              <h4>👑 Comercio de Liches Kuva & Hermanas de Parvos</h4>
-              <p>Cuando derrotes a tu Lich Kuva o Hermana, si tiene un arma meta (*Kuva Bramma, Kuva Zarr, Tenet Arca Plasmor*) con bonificación del <b>55% al 60% de elemento</b>, o si tiene una <b>Efímera elemental</b>, <b>CONVIÉRTELO</b> en lugar de matarlo. Puedes vender el Lich en el bazar del Dojo por <b>80 a 200 pl</b>.</p>
+          </header>
+          ${filteredRivens.length ? `
+            <div class="plat-rivens-grid">
+              ${filteredRivens.map((rv, idx) => `
+                <a class="plat-riven-card" href="#/rivens">
+                  <span class="rank-pill ${idx < 3 ? 'rank-' + (idx + 1) : ''}">#${idx + 1}</span>
+                  ${img(catImg(rv.name), 'plat-item-img', rv.name)}
+                  <div class="plat-riven-info">
+                    <b>${esc(t(rv.name, rv.name))}</b>
+                    <small class="muted">${esc(rv.slot)} · 🔥 Pop semanal: ${rv.rivenPop}</small>
+                  </div>
+                  <div class="plat-riven-price">
+                    <span class="plat"><b>~${fmt(rv.rivenAvg)}</b><i class="coin"></i></span>
+                    <small class="muted">mediana ${fmt(rv.rivenMed)}p</small>
+                  </div>
+                </a>
+              `).join('')}
             </div>
-          </div>
+          ` : '<div class="notice">⏳ Cargando reporte semanal oficial de Rivens de Digital Extremes…</div>'}
         </article>
       `;
     } else if (S.tab === 'tips') {
-      const filteredTips = PLAT_TIPS.filter(t => !q || norm(t.title).includes(q) || norm(t.body).includes(q));
+      const filteredTips = PLAT_TIPS.filter((tip) => !q || norm(tip.title).includes(q) || norm(tip.body).includes(q));
       html = `
         <div class="plat-tips-container">
-          ${filteredTips.map(t => `
+          ${filteredTips.map((tip) => `
             <article class="card plat-tip-card">
-              <h3>${esc(t.title)}</h3>
-              <p>${esc(t.body)}</p>
+              <h3>${esc(tip.title)}</h3>
+              <p>${esc(tip.body)}</p>
             </article>
           `).join('')}
         </div>
@@ -1372,6 +1858,14 @@ export function platGuide(root) {
     container.innerHTML = html;
   }
 
+  const radarTimer = setInterval(() => {
+    if (!root.isConnected) { clearInterval(radarTimer); return; }
+    $$('#plat-server-radar [data-expiry]', root).forEach((el) => {
+      const exp = el.dataset.expiry;
+      if (exp) el.textContent = formatCountdown(exp);
+    });
+  }, 1000);
+
   root.addEventListener('input', debounce((e) => {
     if (e.target.dataset.k === 'q') {
       S.q = e.target.value;
@@ -1379,7 +1873,51 @@ export function platGuide(root) {
     }
   }, 150));
 
-  root.addEventListener('click', (e) => {
+  root.addEventListener('click', async (e) => {
+    const refBtn = e.target.closest('#btn-refresh-plat');
+    if (refBtn) {
+      const groupsByTab = {
+        radar: ['corrupt', 'arcanes'],
+        routes: ['corrupt', 'syndicates', 'galvanized', 'arcanes'],
+        mods: ['corrupt', 'syndicates', 'galvanized', 'primed'],
+        arcanes: ['arcanes'],
+        special: ['special'],
+      };
+      if (P.reloadPrices) P.reloadPrices(true);
+      loadServerAndRivens(true);
+      await ensureGroups(groupsByTab[S.tab] || ['corrupt', 'arcanes'], true);
+      return;
+    }
+
+    const jump = e.target.closest('[data-jump-tab]');
+    if (jump) {
+      S.tab = jump.dataset.jumpTab;
+      $$('#plat-seg button', root).forEach((x) => x.classList.toggle('on', x.dataset.tab === S.tab));
+      draw();
+      return;
+    }
+
+    const ms = e.target.closest('#plat-mod-sort button');
+    if (ms) {
+      S.modSort = ms.dataset.ms;
+      draw();
+      return;
+    }
+
+    const ps = e.target.closest('#plat-prime-sort button');
+    if (ps) {
+      S.primeSort = ps.dataset.ps;
+      draw();
+      return;
+    }
+
+    const lv = e.target.closest('#plat-level-seg button');
+    if (lv) {
+      S.level = lv.dataset.lv;
+      draw();
+      return;
+    }
+
     const b = e.target.closest('#plat-seg button');
     if (!b) return;
     S.tab = b.dataset.tab;
@@ -1388,5 +1926,6 @@ export function platGuide(root) {
   });
 
   draw();
+  loadServerAndRivens(false);
   return draw;
 }
