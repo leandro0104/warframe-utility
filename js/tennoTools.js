@@ -1,9 +1,9 @@
 import { $, $$, esc, D, P, img, imgM, imgC, fmt, plat, platBtn, price, chance, rar, slugImg, modImg, debounce, norm, t } from './util.js';
 import { formatCountdown, fetchWorldState } from './viewStatus.js';
-import { renderRivenStrategyView } from './rivenStrategy.js?v=26.3';
+import { renderRivenStrategyView } from './rivenStrategy.js?v=27.1';
 
 // ============================================================================
-// 1. SISTEMA DE NOTIFICACIONES WEB (CASCADA SP, LOTUS, TWITCH, BARO)
+// 1. SISTEMA DE NOTIFICACIONES WEB (SONIDO EXCLUSIVO PARA CASCADA DEL VACÍO SP)
 // ============================================================================
 const NOTIF_STORAGE_KEY = 'wf_utility_notif_settings';
 const NOTIF_SENT_KEY = 'wf_utility_notif_sent';
@@ -13,13 +13,13 @@ function getNotifSettings() {
     return JSON.parse(localStorage.getItem(NOTIF_STORAGE_KEY)) || {
       enabled: false,
       cascadeSp: true,
-      lotusGift: true,
-      twitchDrops: true,
-      baroKiTeer: true,
+      lotusGift: false,
+      twitchDrops: false,
+      baroKiTeer: false,
       sound: true
     };
   } catch (e) {
-    return { enabled: false, cascadeSp: true, lotusGift: true, twitchDrops: true, baroKiTeer: true, sound: true };
+    return { enabled: false, cascadeSp: true, lotusGift: false, twitchDrops: false, baroKiTeer: false, sound: true };
   }
 }
 
@@ -63,24 +63,34 @@ function playTennoChime() {
   }
 }
 
-export function triggerSystemNotification(title, body, tag = 'wf-notif') {
+export function triggerSystemNotification(title, body, tag = 'wf-notif', { playSound = false, dedupeMs = 6 * 60 * 60 * 1000, force = false } = {}) {
   const cfg = getNotifSettings();
   if (!cfg.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
 
-  // Evitar notificaciones repetidas en la misma hora
+  // Evitar notificaciones repetidas para la misma fisura/evento (persiste entre recargas)
   let sentMap = {};
-  try { sentMap = JSON.parse(sessionStorage.getItem(NOTIF_SENT_KEY)) || {}; } catch(e){}
-  if (sentMap[tag] && (Date.now() - sentMap[tag] < 30 * 60 * 1000)) return;
+  try { sentMap = JSON.parse(localStorage.getItem(NOTIF_SENT_KEY)) || {}; } catch (e) {}
+  if (!force && sentMap[tag] && (Date.now() - sentMap[tag] < dedupeMs)) return;
 
-  sentMap[tag] = Date.now();
-  try { sessionStorage.setItem(NOTIF_SENT_KEY, JSON.stringify(sentMap)); } catch(e){}
+  if (!force) {
+    // Limpiar entradas antiguas (> 24h)
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    for (const k of Object.keys(sentMap)) {
+      if (sentMap[k] < cutoff) delete sentMap[k];
+    }
+    sentMap[tag] = Date.now();
+    try { localStorage.setItem(NOTIF_SENT_KEY, JSON.stringify(sentMap)); } catch (e) {}
+  }
 
-  if (cfg.sound) playTennoChime();
+  // El sonido de campana suena EXCLUSIVAMENTE cuando playSound es true (Cascada del Vacío SP / prueba manual)
+  const shouldRing = !!(cfg.sound && playSound);
+  if (shouldRing) playTennoChime();
 
   const notif = new Notification(title, {
     body: body,
     icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">💠</text></svg>',
-    tag: tag
+    tag: tag,
+    silent: !shouldRing
   });
 
   notif.onclick = () => {
@@ -96,25 +106,26 @@ export function checkBackgroundNotifications(ws) {
   if (!cfg.enabled) return;
   const now = Date.now();
 
-  // 1. Cascada del Vacío SP
+  // 1. Cascada del Vacío en Camino de Acero (ÚNICA alerta con sonido de campana)
   if (cfg.cascadeSp && ws.fissures) {
-    const spCascade = ws.fissures.find(f => 
-      f.isHard && 
-      (/cascade|cascada/i.test(f.missionType || '') || /tuvul/i.test(f.node || '')) &&
+    const spCascade = ws.fissures.find(f =>
+      f.isHard &&
+      (/cascade|cascada/i.test(f.missionType || '') || /cascade|cascada/i.test(f.missionTypeKey || '') || /tuvul/i.test(f.node || '')) &&
       f.expiry && new Date(f.expiry).getTime() > now
     );
     if (spCascade) {
       triggerSystemNotification(
         '🔥 ¡Cascada del Vacío en Camino de Acero!',
         `Fisura activa en ${spCascade.node} (${spCascade.tier}). ¡Abre reliquias y acumula Esencia de Acero!`,
-        `cascade-sp-${spCascade.id || spCascade.node}`
+        `cascade-sp-${spCascade.id || spCascade.expiry || spCascade.node}`,
+        { playSound: true, dedupeMs: 3 * 60 * 60 * 1000 }
       );
     }
   }
 
-  // 2. Regalos de Lotus
+  // 2. Regalos de Lotus (silenciosa, sin sonido de campana)
   if (cfg.lotusGift && ws.alerts) {
-    const lotusGifts = ws.alerts.filter(a => 
+    const lotusGifts = ws.alerts.filter(a =>
       (a.tag === 'LotusGift' || /lotus|regalo/i.test(a.mission?.description || '')) &&
       a.expiry && new Date(a.expiry).getTime() > now
     );
@@ -124,14 +135,15 @@ export function checkBackgroundNotifications(ws) {
       triggerSystemNotification(
         '🎁 ¡Alerta de Regalo de Lotus Activa!',
         `Misión en ${g.mission?.node || 'Sistema Solar'}: ${rew}. Termina en ${formatCountdown(g.expiry)}.`,
-        `lotus-gift-${g.id}`
+        `lotus-gift-${g.id}`,
+        { playSound: false }
       );
     }
   }
 
-  // 3. Twitch Drops
+  // 3. Twitch Drops (silenciosa, sin sonido de campana)
   if (cfg.twitchDrops && ws.news) {
-    const streamAlert = ws.news.find(n => 
+    const streamAlert = ws.news.find(n =>
       (n.stream === true || /twitch|drop|devstream|prime time/i.test(n.message || '')) &&
       n.expiry && new Date(n.expiry).getTime() > now
     );
@@ -139,19 +151,21 @@ export function checkBackgroundNotifications(ws) {
       triggerSystemNotification(
         '🟣 ¡Transmisión Oficial con Twitch Drops!',
         `${streamAlert.message}. Mira los canales oficiales de Twitch para recibir recompensas en tu cuenta.`,
-        `twitch-${streamAlert.id}`
+        `twitch-${streamAlert.id}`,
+        { playSound: false }
       );
     }
   }
 
-  // 4. Baro Ki'Teer
+  // 4. Baro Ki'Teer (silenciosa, sin sonido de campana)
   if (cfg.baroKiTeer && ws.voidTrader) {
     const b = ws.voidTrader;
     if (b.active && b.expiry && new Date(b.expiry).getTime() > now) {
       triggerSystemNotification(
         '🪙 ¡Baro Ki’Teer ha llegado!',
         `El Comerciante del Vacío está en ${b.location || 'el Repetidor'}. Revisa su inventario de mods y cosméticos.`,
-        `baro-${b.id || b.location}`
+        `baro-${b.id || b.location}`,
+        { playSound: false }
       );
     }
   }
@@ -1147,8 +1161,8 @@ export function renderNotificationSettings(container) {
 
         <label class="notif-toggle-item">
           <div>
-            <b>🔊 Sonido Tenno Sutil</b>
-            <p class="small muted">Reproduce un timbre armónico suave al recibir una alerta.</p>
+            <b>🔊 Sonido de Campana (Solo Cascada del Vacío SP)</b>
+            <p class="small muted">Reproduce el timbre armónico exclusivamente cuando aparezca una fisura de Cascada del Vacío en Camino de Acero.</p>
           </div>
           <input type="checkbox" id="toggle-notif-sound" ${cfg.sound ? 'checked' : ''}>
         </label>
@@ -1188,8 +1202,10 @@ export function renderNotificationSettings(container) {
   $('#test-notif-btn', container)?.addEventListener('click', () => {
     if ('Notification' in window && Notification.permission === 'granted') {
       triggerSystemNotification(
-        '💠 Notificación de Prueba: Warframe Utility',
-        '¡El sistema de alertas en tiempo real está funcionando correctamente!'
+        '🔥 Prueba: ¡Cascada del Vacío en Camino de Acero!',
+        'Así sonará y se verá la alerta cuando aparezca una Cascada del Vacío en Camino de Acero.',
+        'wf-test-cascade-sp',
+        { playSound: true, force: true }
       );
     } else {
       alert('Debes autorizar las notificaciones en el navegador primero para probarlas.');
