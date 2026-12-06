@@ -654,13 +654,28 @@ export function mods(root) {
   function resolveModImageHtml(m, cls) {
     const localOrMod = modImg(m.name);
     const isLocalHd = localOrMod && localOrMod.startsWith('/img/');
-    const primary = isLocalHd ? localOrMod : (slugImg(m.slug) || imgC(m.img) || localOrMod);
-    const fallback = imgC(m.img);
-    if (!primary) return `<span class="${cls} noimg"></span>`;
-    const onErr = fallback && fallback !== primary
-      ? `this.onerror=function(){this.style.visibility='hidden'};this.src='${esc(fallback)}'`
-      : `this.style.visibility='hidden'`;
-    return `<img class="${cls}" src="${esc(primary)}" alt="${esc(m.es || m.name)}" loading="lazy" onerror="${onErr}">`;
+    const wfmCard = slugImg(m.slug);
+    const wikiCard = m.cardImg || '';
+    const rawArt = imgC(m.img);
+
+    // Prioridad: carta local HD -> carta warframe.market -> carta oficial wiki.warframe.com -> arte base CDN
+    const candidates = [
+      isLocalHd ? localOrMod : '',
+      wfmCard,
+      wikiCard,
+      rawArt,
+      !isLocalHd ? localOrMod : '',
+    ].filter((u, idx, arr) => u && arr.indexOf(u) === idx);
+
+    if (!candidates.length) return `<span class="${cls} noimg"></span>`;
+    const [primary, fb1, fb2] = candidates;
+    let onErr = `this.style.visibility='hidden'`;
+    if (fb1 && fb2) {
+      onErr = `if(!this.dataset.f1){this.dataset.f1=1;this.src='${esc(fb1)}'}else if(!this.dataset.f2){this.dataset.f2=1;this.src='${esc(fb2)}'}else{this.style.visibility='hidden'}`;
+    } else if (fb1) {
+      onErr = `if(!this.dataset.f1){this.dataset.f1=1;this.src='${esc(fb1)}'}else{this.style.visibility='hidden'}`;
+    }
+    return `<img class="${cls}" src="${esc(primary)}" alt="${esc(m.es || m.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="${onErr}">`;
   }
 
   function renderModDrops(m, maxItems = 2) {

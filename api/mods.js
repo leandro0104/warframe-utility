@@ -154,6 +154,7 @@ export async function getLiveModsPayload(force = false) {
       rarity: m.rarity || 'Common',
       type: m.type || 'Mod',
       img: m.imageName || undefined,
+      cardImg: m.wikiaThumbnail || mEs?.wikiaThumbnail || undefined,
       polarity: m.polarity || undefined,
       compat: m.compatName || undefined,
       drain: baseDrain,
