@@ -4,7 +4,7 @@ import { TIERS, TIER_COLORS } from './tiers.js';
 import { FRAME_BUILDS, WEAPON_BUILDS } from './builds.js?v=26.3';
 import { DARK_SECTOR_SURVIVALS, RESOURCE_GUIDE } from './darksector.js';
 import { PLAT_CATEGORIES, PLAT_ROUTES, EXTRA_MODS_LIVE, SPECIAL_PLAT_ITEMS, PRIME_JUNK_RATES, PLAT_TIPS } from './platData.js?v=26.7';
-import { renderRivenStrategyView } from './rivenStrategy.js?v=26.9';
+import { renderRivenStrategyView } from './rivenStrategy.js?v=27.1';
 import { TYPE_ES, translateNode } from './lang.js';
 import { fetchWorldState, formatCountdown } from './viewStatus.js?v=26.4';
 

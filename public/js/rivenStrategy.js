@@ -22,7 +22,9 @@ export const POPULAR_RIVEN_WEAPONS = [
 ];
 
 // ============================================================================
-// 2. ESTADÍSTICAS BASE DE AGRIETADOS POR CLASE DE ARMA (A DISPOSICIÓN 1.0)
+// 2. ESTADÍSTICAS BASE OFICIALES DE AGRIETADOS POR CLASE DE ARMA (A DISPOSICIÓN 1.0)
+//    Fuente: Wiki oficial de Warframe (Riven Mods) + api.warframe.market/v2/riven/attributes
+//    positiveOnly: true -> en Warframe estos atributos NUNCA pueden salir como negativo.
 // ============================================================================
 export const BASE_RIVEN_STATS = {
   rifle: {
@@ -32,15 +34,15 @@ export const BASE_RIVEN_STATS = {
     damage: { name: 'Daño', base: 165, unit: '%', isMetaPos: true, tier: 'meta', note: 'Daño Base Global' },
     fire_rate: { name: 'Cadencia de Fuego', base: 60, unit: '%', isMetaPos: true, tier: 'meta', note: 'DPS y Estado Rápido' },
     status_chance: { name: 'Probabilidad de Estado', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Procs de Estado' },
-    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Crea Viral Elemental' },
-    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Reduce Armadura -50%' },
-    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador Crítico' },
-    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Corrosivo / Radiación' },
-    slash: { name: 'Daño Cortante', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Aumenta sesgo hacia proc Cortante (Sangrado)' },
+    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Crea Viral / Corrosivo (Solo positivo)' },
+    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Reduce Armadura -50% (Solo positivo)' },
+    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Viral / Explosivo (Solo positivo)' },
+    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Corrosivo / Radiación (Solo positivo)' },
+    slash: { name: 'Daño Cortante', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Aumenta sesgo hacia Sangrado' },
     puncture: { name: 'Daño de Perforación', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Daño de perforación' },
     impact: { name: 'Daño de Impacto', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Daño de impacto' },
     status_duration: { name: 'Duración de Estado', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Alarga duración de sangrado y fuego' },
-    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, tier: 'good', note: 'Multitudes y coberturas' },
+    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Perfora multitudes (Solo positivo)' },
     reload_speed: { name: 'Velocidad de Recarga', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Comodidad en combate' },
     magazine_capacity: { name: 'Capacidad de Cargador', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Cargador Extendido' },
     ammo_maximum: { name: 'Munición Máxima', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Reserva de munición' },
@@ -49,8 +51,7 @@ export const BASE_RIVEN_STATS = {
     zoom: { name: 'Zoom', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Aumento visual de mira' },
     damage_vs_grineer: { name: 'Daño vs Grineer', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador de facción Grineer' },
     damage_vs_corpus: { name: 'Daño vs Corpus', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador de facción Corpus' },
-    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador de facción Infestados' },
-    damage_vs_corrupted: { name: 'Daño vs Corruptos / Murmur', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador Corruptos y Murmur' }
+    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador de facción Infestados' }
   },
   pistol: {
     multishot: { name: 'Multidisparo', base: 120, unit: '%', isMetaPos: true, tier: 'god', note: 'Top 1 Multiplicador de Balas' },
@@ -59,15 +60,15 @@ export const BASE_RIVEN_STATS = {
     fire_rate: { name: 'Cadencia de Fuego', base: 75, unit: '%', isMetaPos: true, tier: 'meta', note: 'Disparo Ultrarrápido' },
     damage: { name: 'Daño', base: 220, unit: '%', isMetaPos: true, tier: 'meta', note: 'Daño Base Secundario' },
     status_chance: { name: 'Probabilidad de Estado', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Procs' },
-    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Viral Elemental' },
-    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Reduce Armadura' },
-    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Frío Elemental' },
-    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Corrosivo' },
+    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Viral Elemental (Solo positivo)' },
+    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Reduce Armadura (Solo positivo)' },
+    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Frío Elemental (Solo positivo)' },
+    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Corrosivo (Solo positivo)' },
     slash: { name: 'Daño Cortante', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Sesgo Cortante' },
     puncture: { name: 'Daño de Perforación', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Perforación' },
     impact: { name: 'Daño de Impacto', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Impacto' },
     status_duration: { name: 'Duración de Estado', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Duración de procs' },
-    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, tier: 'good', note: 'Atraviesa' },
+    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Atraviesa (Solo positivo)' },
     reload_speed: { name: 'Velocidad de Recarga', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Recarga' },
     magazine_capacity: { name: 'Capacidad de Cargador', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Cargador' },
     ammo_maximum: { name: 'Munición Máxima', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Munición' },
@@ -76,8 +77,7 @@ export const BASE_RIVEN_STATS = {
     zoom: { name: 'Zoom', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Zoom' },
     damage_vs_grineer: { name: 'Daño vs Grineer', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador Grineer' },
     damage_vs_corpus: { name: 'Daño vs Corpus', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador Corpus' },
-    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador Infestados' },
-    damage_vs_corrupted: { name: 'Daño vs Corruptos / Murmur', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador Corruptos' }
+    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador Infestados' }
   },
   shotgun: {
     multishot: { name: 'Multidisparo', base: 120, unit: '%', isMetaPos: true, tier: 'god', note: 'Multiplica perdigones brutos' },
@@ -86,51 +86,49 @@ export const BASE_RIVEN_STATS = {
     damage: { name: 'Daño', base: 165, unit: '%', isMetaPos: true, tier: 'meta', note: 'Daño Base' },
     fire_rate: { name: 'Cadencia de Fuego', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Cadencia Brutal' },
     status_chance: { name: 'Probabilidad de Estado', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Lluvia de Estados' },
-    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Viral' },
-    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Calor' },
-    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Frío' },
-    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Electricidad' },
+    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Viral (Solo positivo)' },
+    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Calor (Solo positivo)' },
+    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Frío (Solo positivo)' },
+    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Electricidad (Solo positivo)' },
     slash: { name: 'Daño Cortante', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Sesgo Cortante' },
     puncture: { name: 'Daño de Perforación', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Perforación' },
     impact: { name: 'Daño de Impacto', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Impacto' },
     status_duration: { name: 'Duración de Estado', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Duración' },
-    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, tier: 'good', note: 'Atraviesa grupos' },
+    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Atraviesa grupos (Solo positivo)' },
     reload_speed: { name: 'Velocidad de Recarga', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Recarga Rápida' },
     magazine_capacity: { name: 'Capacidad de Cargador', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Cargador' },
-    ammo_maximum: { name: 'Munición Máxima', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Reserva' },
+    ammo_maximum: { name: 'Munición Máxima', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Reserva' },
     projectile_speed: { name: 'Velocidad de Proyectil', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Velocidad perdigones' },
     recoil: { name: 'Retroceso', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Menor patada' },
     zoom: { name: 'Zoom', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Zoom' },
     damage_vs_grineer: { name: 'Daño vs Grineer', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Grineer' },
     damage_vs_corpus: { name: 'Daño vs Corpus', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Corpus' },
-    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Infestados' },
-    damage_vs_corrupted: { name: 'Daño vs Corruptos / Murmur', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Corruptos' }
+    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Infestados' }
   },
   melee: {
     critical_damage: { name: 'Daño Crítico', base: 90, unit: '%', isMetaPos: true, tier: 'god', note: 'Multiplicador Crítico Rey' },
-    range: { name: 'Alcance', base: 120, unit: '%', isMetaPos: true, tier: 'god', note: 'Área de Impacto Masiva' },
+    critical_chance: { name: 'Probabilidad Crítica', base: 180, unit: '%', isMetaPos: true, tier: 'god', note: 'Críticos Rojos (x2 en Ataque Pesado)' },
+    range: { name: 'Alcance', base: 1.95, unit: 'm', isMetaPos: true, tier: 'god', note: 'Alcance real en metros' },
     attack_speed: { name: 'Velocidad de Ataque', base: 55, unit: '%', isMetaPos: true, tier: 'god', note: 'Fluidez y Animaciones' },
-    initial_combo: { name: 'Combo Inicial', base: 25, unit: '', isMetaPos: true, tier: 'god', note: 'Imprescindible Stat-Stick y Ataque Pesado' },
-    critical_chance: { name: 'Probabilidad Crítica', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Críticos Rojos' },
+    initial_combo: { name: 'Combo Inicial', base: 24.5, unit: '', isMetaPos: true, positiveOnly: true, tier: 'god', note: 'Ataque Pesado / Stat-Stick (Solo positivo)' },
     damage: { name: 'Daño Cuerpo a Cuerpo', base: 165, unit: '%', isMetaPos: true, tier: 'meta', note: 'Daño Base' },
     status_chance: { name: 'Probabilidad de Estado', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Procs' },
-    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Viral Elemental' },
-    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, tier: 'meta', note: 'Reducción de Armadura' },
-    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Frío' },
-    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Electricidad' },
+    toxin: { name: 'Toxina', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Viral (Solo positivo)' },
+    heat: { name: 'Calor', base: 90, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Reducción de Armadura (Solo positivo)' },
+    cold: { name: 'Frío', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Frío (Solo positivo)' },
+    electricity: { name: 'Electricidad', base: 90, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Influencia Melee (Solo positivo)' },
     slash: { name: 'Daño Cortante', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Sesgo Cortante' },
     puncture: { name: 'Daño de Perforación', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Perforación' },
     impact: { name: 'Daño de Impacto', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Impacto' },
     status_duration: { name: 'Duración de Estado', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Sangrados más largos' },
-    heavy_attack_efficiency: { name: 'Eficiencia Ataque Pesado', base: 75, unit: '%', isMetaPos: false, tier: 'good', note: 'Ataques Pesados' },
-    combo_duration: { name: 'Duración de Combo', base: 8, unit: 's', isMetaPos: false, tier: 'good', note: 'Mantiene Combo' },
-    combo_count_chance: { name: 'Prob. Conteo de Combo Adicional', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Multiplicador de Combo Rápido' },
-    finisher_damage: { name: 'Daño de Remate', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Remates' },
-    slide_attack_critical_chance: { name: 'Crítico al Deslizar', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Ataque Deslizante' },
+    heavy_attack_efficiency: { name: 'Eficiencia Ataque Pesado', base: 75, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Ataques Pesados (Solo positivo)' },
+    combo_duration: { name: 'Duración de Combo', base: 8.1, unit: 's', isMetaPos: false, tier: 'good', note: 'Mantiene Combo' },
+    combo_count_chance: { name: 'Prob. Conteo de Combo Adicional', base: 105, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Combo Rápido (Solo positivo)' },
+    finisher_damage: { name: 'Daño de Remate', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Remates (negativo inocuo ideal)' },
+    slide_attack_critical_chance: { name: 'Crítico al Deslizar', base: 120, unit: '%', isMetaPos: false, tier: 'good', note: 'Ataque Deslizante (negativo inocuo)' },
     damage_vs_grineer: { name: 'Daño vs Grineer', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Grineer' },
     damage_vs_corpus: { name: 'Daño vs Corpus', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Corpus' },
-    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Infestados' },
-    damage_vs_corrupted: { name: 'Daño vs Corruptos / Murmur', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Corruptos' }
+    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Infestados' }
   },
   archgun: {
     multishot: { name: 'Multidisparo', base: 60, unit: '%', isMetaPos: true, tier: 'god', note: 'Proyectiles' },
@@ -139,21 +137,23 @@ export const BASE_RIVEN_STATS = {
     damage: { name: 'Daño', base: 100, unit: '%', isMetaPos: true, tier: 'meta', note: 'Daño Base' },
     fire_rate: { name: 'Cadencia de Fuego', base: 60, unit: '%', isMetaPos: true, tier: 'meta', note: 'Cadencia' },
     status_chance: { name: 'Probabilidad de Estado', base: 60, unit: '%', isMetaPos: true, tier: 'meta', note: 'Procs' },
-    toxin: { name: 'Toxina', base: 60, unit: '%', isMetaPos: true, tier: 'meta', note: 'Viral' },
-    heat: { name: 'Calor', base: 60, unit: '%', isMetaPos: true, tier: 'meta', note: 'Calor' },
-    cold: { name: 'Frío', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Frío' },
-    electricity: { name: 'Electricidad', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Electricidad' },
-    slash: { name: 'Daño Cortante', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Cortante' },
-    puncture: { name: 'Daño de Perforación', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Perforación' },
-    impact: { name: 'Daño de Impacto', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Impacto' },
+    toxin: { name: 'Toxina', base: 120, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Viral (Solo positivo)' },
+    heat: { name: 'Calor', base: 120, unit: '%', isMetaPos: true, positiveOnly: true, tier: 'meta', note: 'Calor (Solo positivo)' },
+    cold: { name: 'Frío', base: 120, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Frío (Solo positivo)' },
+    electricity: { name: 'Electricidad', base: 120, unit: '%', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Electricidad (Solo positivo)' },
+    slash: { name: 'Daño Cortante', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Cortante' },
+    puncture: { name: 'Daño de Perforación', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Perforación' },
+    impact: { name: 'Daño de Impacto', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Impacto' },
     status_duration: { name: 'Duración de Estado', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Duración' },
-    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, tier: 'good', note: 'Atraviesa' },
-    reload_speed: { name: 'Velocidad de Recarga', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Recarga' },
-    magazine_capacity: { name: 'Capacidad de Cargador', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Cargador' },
-    ammo_maximum: { name: 'Munición Máxima', base: 50, unit: '%', isMetaPos: false, tier: 'good', note: 'Munición' },
-    projectile_speed: { name: 'Velocidad de Proyectil', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Proyectil' },
+    punch_through: { name: 'Atravesar', base: 2.7, unit: 'm', isMetaPos: false, positiveOnly: true, tier: 'good', note: 'Atraviesa (Solo positivo)' },
+    reload_speed: { name: 'Velocidad de Recarga', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Recarga' },
+    magazine_capacity: { name: 'Capacidad de Cargador', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Cargador' },
+    ammo_maximum: { name: 'Munición Máxima', base: 100, unit: '%', isMetaPos: false, tier: 'good', note: 'Munición' },
     recoil: { name: 'Retroceso', base: 90, unit: '%', isMetaPos: false, tier: 'good', note: 'Retroceso' },
-    zoom: { name: 'Zoom', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Zoom' }
+    zoom: { name: 'Zoom', base: 60, unit: '%', isMetaPos: false, tier: 'good', note: 'Zoom' },
+    damage_vs_grineer: { name: 'Daño vs Grineer', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Grineer' },
+    damage_vs_corpus: { name: 'Daño vs Corpus', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Corpus' },
+    damage_vs_infested: { name: 'Daño vs Infestados', base: 45, unit: '%', isMetaPos: false, tier: 'good', note: 'Infestados' }
   }
 };
 
@@ -218,17 +218,17 @@ export function calculateRivenStatRange(weaponType, disposition, statKey, config
   else if (statKey === 'fatal_dmg') effectiveKey = 'damage';
   else if (statKey === 'fatal_fire_rate') effectiveKey = 'fire_rate';
 
-  const statInfo = table[effectiveKey] || table.multishot;
+  const statInfo = table[effectiveKey] || Object.values(table)[0];
   const disp = disposition || 1.0;
 
-  // Multiplicadores oficiales según configuración de Agrietado (Wiki Warframe)
+  // Multiplicadores exactos oficiales de Warframe (Wiki oficial de Riven Mods)
   const cfgMultipliers = {
-    '2pos_1neg': isNeg ? 0.50 : 1.25, // Negativo es magnitud ~50% de base, Positivos +25%
-    '3pos_1neg': isNeg ? 0.75 : 0.94, // Negativo es magnitud ~75% de base, Positivos -6%
-    '2pos_0neg': 1.00,
+    '2pos_1neg': isNeg ? 0.495 : 1.2375, // Negativo ~49.5% de base, Positivos +23.75%
+    '3pos_1neg': isNeg ? 0.75 : 0.9375,  // Negativo 75% de base, Positivos 93.75%
+    '2pos_0neg': 0.99,
     '3pos_0neg': 0.75
   };
-  const mult = cfgMultipliers[configType] || (isNeg ? 0.50 : 1.25);
+  const mult = cfgMultipliers[configType] || (isNeg ? 0.495 : 1.2375);
 
   const minVal = statInfo.base * disp * mult * 0.90;
   const avgVal = statInfo.base * disp * mult * 1.00;
@@ -284,8 +284,8 @@ export function estimateRivenMarketPrices(weapon) {
 // ============================================================================
 // 6. RENDERIZADOR COMPLETO DE LA VISTA DE ESTRATEGIA DE AGRIETADOS
 // ============================================================================
-let deWeeklyRivenMap = null;
-let deWeeklyRivenPromise = null;
+let rivenMetaLiveCache = null;
+let rivenMetaPromise = null;
 
 function normRivenWeaponKey(name = '') {
   return String(name)
@@ -297,38 +297,81 @@ function normRivenWeaponKey(name = '') {
     .trim();
 }
 
-async function fetchDeWeeklyRivensMap() {
-  if (deWeeklyRivenMap) return deWeeklyRivenMap;
-  if (!deWeeklyRivenPromise) {
-    deWeeklyRivenPromise = fetch('/api/tiers')
+// Conversión oficial de Disposición multiplicadora (0.50x–1.55x) a círculos del juego (1 a 5)
+function getDispositionPips(dis = 1.0) {
+  const d = Number(dis) || 1.0;
+  if (d < 0.70) return 1;
+  if (d < 0.90) return 2;
+  if (d <= 1.10) return 3;
+  if (d <= 1.30) return 4;
+  return 5;
+}
+
+function formatDispositionStars(dis = 1.0) {
+  const pips = getDispositionPips(dis);
+  return { pips, stars: '●'.repeat(pips) + '○'.repeat(5 - pips) };
+}
+
+async function fetchRivenMetaLive(force = false) {
+  if (!force && rivenMetaLiveCache) return rivenMetaLiveCache;
+  if (force) rivenMetaPromise = null;
+  if (!rivenMetaPromise) {
+    rivenMetaPromise = fetch('/api/riven-meta' + (force ? '?refresh=1' : ''))
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        const map = new Map();
-        if (j?.categories) {
-          const all = [
-            ...(j.categories.primary || []),
-            ...(j.categories.secondary || []),
-            ...(j.categories.melee || []),
-          ];
-          for (const it of all) {
-            if (!it.rivenPop && !it.rivenAvg) continue;
-            const k = normRivenWeaponKey(it.name);
-            const prev = map.get(k);
-            if (!prev || (it.rivenPop || 0) > (prev.rivenPop || 0)) {
-              map.set(k, { pop: it.rivenPop || 0, avg: it.rivenAvg || 0, med: it.rivenMed || 0 });
-            }
-          }
-        }
-        deWeeklyRivenMap = map;
-        return map;
+        if (j?.weeklyByKey) rivenMetaLiveCache = j;
+        return rivenMetaLiveCache;
       })
-      .catch(() => new Map());
+      .catch(() => rivenMetaLiveCache);
   }
-  return deWeeklyRivenPromise;
+  return rivenMetaPromise;
+}
+
+function resolveLiveRivenPricing(weapon, weeklyByKey) {
+  const fallback = estimateRivenMarketPrices(weapon);
+  const hit = weeklyByKey ? weeklyByKey[normRivenWeaponKey(weapon.n)] : null;
+  if (!hit || (!hit.unrolled && !hit.rerolled)) {
+    return {
+      isLive: false,
+      unrolledRange: `${fallback.unrolledMin} – ${fallback.unrolledMax}`,
+      unrolledSub: 'Estimado · sin ventas DE esta semana',
+      decentRange: `${fallback.decentMin} – ${fallback.decentMax}`,
+      decentSub: 'Estimado · 2 positivos útiles',
+      godRange: `${fallback.godMin.toLocaleString()} – ${fallback.godMax.toLocaleString()}+`,
+      godSub: 'Estimado · God Roll',
+      pop: 0,
+    };
+  }
+
+  const u = hit.unrolled;
+  const r = hit.rerolled || hit.unrolled;
+  // Usar mediana y promedio reales (evitando outliers de 2p por regalos entre amigos en `min`)
+  const uBaseLow = u ? Math.min(u.median || u.avg, u.avg || u.median) : Math.round((r.median || r.avg) * 0.65);
+  const uBaseHigh = u ? Math.max(u.median || u.avg, u.avg || u.median) : (r.median || r.avg);
+  const uLow = Math.max(5, Math.round(uBaseLow * 0.85));
+  const uHigh = Math.max(uLow, uBaseHigh);
+
+  const rLow = Math.max(uLow, Math.min(r.median || r.avg, r.avg || r.median));
+  const rHigh = Math.max(rLow, Math.max(r.median || r.avg, r.avg || r.median));
+  const maxReal = Math.max(rHigh, r.max || Math.round(rHigh * 2));
+  const pop = Math.max(r?.pop || 0, u?.pop || 0);
+
+  return {
+    isLive: true,
+    unrolledRange: `${uLow.toLocaleString()} – ${uHigh.toLocaleString()}`,
+    unrolledSub: u ? `DE esta semana · Mediana ${u.median}p (Pop ${u.pop})` : 'Basado en ventas DE esta semana',
+    decentRange: `${rLow.toLocaleString()} – ${rHigh.toLocaleString()}`,
+    decentSub: `DE esta semana · Prom. rolado ${r.avg}p`,
+    godRange: `${rHigh.toLocaleString()} – ${maxReal.toLocaleString()}`,
+    godSub: `DE esta semana · Máximo real ${maxReal.toLocaleString()}p`,
+    pop,
+    avg: r.avg,
+    med: r.median,
+  };
 }
 
 export function renderRivenStrategyView(root, initialSlug = 'torid') {
-  const weapons = D.rivens?.weapons || [];
+  let weapons = (rivenMetaLiveCache?.weapons?.length ? rivenMetaLiveCache.weapons : D.rivens?.weapons) || [];
   let currentWeapon = weapons.find(w => w.slug === initialSlug) || weapons[0] || {
     slug: 'torid',
     n: 'Torid',
@@ -343,7 +386,7 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
 
   function getWeaponCategoryKey(rt) {
     if (rt === 'shotgun') return 'shotgun';
-    if (rt === 'pistol') return 'pistol';
+    if (rt === 'pistol' || rt === 'kitgun') return 'pistol';
     if (rt === 'melee' || rt === 'zaw') return 'melee';
     if (rt === 'archgun') return 'archgun';
     return 'rifle';
@@ -352,31 +395,38 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
   function renderView() {
     const w = currentWeapon;
     const catKey = getWeaponCategoryKey(w.rt);
-    const statsTable = BASE_RIVEN_STATS[catKey] || BASE_RIVEN_STATS.rifle;
-    const prices = estimateRivenMarketPrices(w);
+    const livePricing = resolveLiveRivenPricing(w, rivenMetaLiveCache?.weeklyByKey);
     const weaponNameEs = t(w.n, w.n);
 
-    // Calcular estrellas de disposición
-    const disStars = '●'.repeat(Math.min(5, Math.max(1, Math.round(w.dis)))) + '○'.repeat(Math.max(0, 5 - Math.round(w.dis)));
+    // Círculos oficiales de disposición (0.50x–1.55x -> 1 a 5)
+    const { pips: disPips, stars: disStars } = formatDispositionStars(w.dis);
+
+    // Barra de armas más buscadas: en vivo desde DE weeklyRivensPC.json o fallback
+    const quickList = (rivenMetaLiveCache?.topWeekly?.length)
+      ? rivenMetaLiveCache.topWeekly.map((x) => ({ slug: x.slug, name: x.name, tag: `~${x.avg}p` }))
+      : POPULAR_RIVEN_WEAPONS.map((p) => ({ slug: p.slug, name: p.name, tag: p.tier }));
 
     root.innerHTML = `
       <section class="page-head">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
           <div>
             <h1>🌀 Simulador Holográfico & Calculadora de Rivens</h1>
-            <p>Calculadora visual en tiempo real para optimizar tu Agrietado: rangos exactos por disposición, tope teórico (¿139% o 150%?), Candado de atributos (Trait Locking) y cotización de mercado.</p>
+            <p>Calculadora oficial por disposición con atributos válidos en juego, precios reales semanales de <b>Digital Extremes</b> (<i>Sin Rollear</i> y <i>Rolado</i>) y subastas activas en <b>warframe.market</b>.</p>
           </div>
-          <button class="btn ghost" id="btn-quick-market" style="border-color:#38bdf8;color:#38bdf8;">🛒 Ver Subastas en Vivo</button>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            ${rivenMetaLiveCache?.meta?.live ? '<span class="badge ok">🟢 Oficial DE + Disposiciones en vivo</span>' : '<span class="badge">⏳ Sincronizando datos DE…</span>'}
+            <button class="btn ghost" id="btn-quick-market" style="border-color:#38bdf8;color:#38bdf8;">🛒 Ver Subastas en Vivo</button>
+          </div>
         </div>
       </section>
 
-      <!-- BARRA DE ACCESO RÁPIDO A ARMAS META -->
+      <!-- BARRA DE ACCESO RÁPIDO A ARMAS MÁS BUSCADAS ESTA SEMANA (DE OFICIAL) -->
       <div class="riven-quick-pills-wrap">
-        <span class="quick-pill-label">🔥 Armas Más Buscadas:</span>
+        <span class="quick-pill-label">${rivenMetaLiveCache?.topWeekly?.length ? '🔥 Top 15 Rivens Más Populares Esta Semana (DE):' : '🔥 Armas Más Buscadas:'}</span>
         <div class="quick-nav-pills">
-          ${POPULAR_RIVEN_WEAPONS.map(p => `
-            <button class="pill ${p.slug === w.slug ? 'on active-pill' : ''}" data-slug="${p.slug}">
-              ${p.name} <small style="color:var(--gold);font-weight:900;">${p.tier}</small>
+          ${quickList.map(p => `
+            <button class="pill ${p.slug === w.slug ? 'on active-pill' : ''}" data-slug="${esc(p.slug)}">
+              ${esc(p.name)} <small style="color:var(--gold);font-weight:900;">${esc(p.tag)}</small>
             </button>
           `).join('')}
         </div>
@@ -407,29 +457,29 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
               <div class="meta" style="margin-top:6px;">
                 <span class="badge type">${esc(w.rt.toUpperCase())}</span>
                 <span class="badge">Maestría ${w.mr}</span>
-                <span class="badge ok" title="Multiplicador base de stats del Riven">Disposición: ${w.dis.toFixed(2)} / 5.0 (${disStars})</span>
-                <span class="badge gold" id="riven-de-weekly-badge" style="display:none;"></span>
+                <span class="badge ok" title="Multiplicador oficial de stats del Riven (escala 0.50x a 1.55x)">Disposición: ${w.dis.toFixed(2)}x (${disStars} · ${disPips}/5)</span>
+                ${livePricing.isLive ? `<span class="badge gold" title="Índice de popularidad semanal oficial en intercambios de PC (Digital Extremes)">🔥 Pop DE Semana: ${livePricing.pop}</span>` : ''}
               </div>
             </div>
           </div>
 
-          <!-- ESTIMADOR DE PRECIOS EN VIVO -->
+          <!-- PRECIOS REALES SEMANALES OFICIALES (DIGITAL EXTREMES) -->
           <div class="riven-hero-pricing">
             <div class="pricing-badge-row">
               <div class="pricing-pill unrolled">
-                <span class="pill-title">Sin Rollear (0 Rerolls)</span>
-                <span class="pill-price"><b>${prices.unrolledMin} - ${prices.unrolledMax}</b> <span class="coin"></span></span>
-                <small>Ideal para revender rápido</small>
+                <span class="pill-title">${livePricing.isLive ? '🟢 Sin Rollear (0 Rerolls)' : 'Sin Rollear (Estimado)'}</span>
+                <span class="pill-price"><b>${livePricing.unrolledRange}</b> <span class="coin"></span></span>
+                <small>${esc(livePricing.unrolledSub)}</small>
               </div>
               <div class="pricing-pill decent">
-                <span class="pill-title">Tirada Jugable / Útil</span>
-                <span class="pill-price"><b>${prices.decentMin} - ${prices.decentMax}</b> <span class="coin"></span></span>
-                <small>2 positivos útiles</small>
+                <span class="pill-title">${livePricing.isLive ? '🟢 Rolado Promedio (DE)' : 'Tirada Jugable (Estimado)'}</span>
+                <span class="pill-price"><b>${livePricing.decentRange}</b> <span class="coin"></span></span>
+                <small>${esc(livePricing.decentSub)}</small>
               </div>
               <div class="pricing-pill godroll">
-                <span class="pill-title">God Roll (Tier S+)</span>
-                <span class="pill-price"><b>${prices.godMin.toLocaleString()} - ${prices.godMax.toLocaleString()}+</b> <span class="coin"></span></span>
-                <small>2+1- Meta Absoluto</small>
+                <span class="pill-title">${livePricing.isLive ? '🟢 Tope / God Roll (DE)' : 'God Roll (Estimado)'}</span>
+                <span class="pill-price"><b>${livePricing.godRange}</b> <span class="coin"></span></span>
+                <small>${esc(livePricing.godSub)}</small>
               </div>
             </div>
           </div>
@@ -442,18 +492,6 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
 
     renderTabContent();
     attachGlobalEvents();
-
-    // Cargar estadística semanal oficial de Digital Extremes (weeklyRivensPC.json) para el arma seleccionada
-    fetchDeWeeklyRivensMap().then((map) => {
-      const badge = $('#riven-de-weekly-badge', root);
-      if (!badge || !map) return;
-      const hit = map.get(normRivenWeaponKey(w.n));
-      if (hit && (hit.avg || hit.pop)) {
-        badge.style.display = 'inline-flex';
-        badge.title = 'Promedio oficial de intercambios reales de PC de la última semana (Digital Extremes weeklyRivensPC.json)';
-        badge.textContent = `🟢 Oficial DE semana: ~${hit.avg}p (med ${hit.med}p) · 🔥 Pop ${hit.pop}`;
-      }
-    });
   }
 
   function renderTabContent() {
@@ -614,22 +652,23 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
     'fatal_crit', 'fatal_multi', 'fatal_dmg', 'fatal_fire_rate'
   ];
 
-  // Helper para generar opciones agrupadas y destacadas con estrellas
+  // Helper para generar opciones agrupadas y destacadas con estrellas (filtrando negativos imposibles)
   function renderStatSelectOptions(table, isNeg, selectedKey) {
     if (isNeg) {
-      const harmless = Object.entries(table).filter(([k, v]) => HARMLESS_NEG_KEYS.includes(k));
-      const fatal = Object.entries(table).filter(([k, v]) => FATAL_NEG_KEYS.includes(k));
-      const situational = Object.entries(table).filter(([k, v]) => !HARMLESS_NEG_KEYS.includes(k) && !FATAL_NEG_KEYS.includes(k));
+      const negEntries = Object.entries(table).filter(([, v]) => !v.positiveOnly);
+      const harmless = negEntries.filter(([k]) => HARMLESS_NEG_KEYS.includes(k));
+      const fatal = negEntries.filter(([k]) => FATAL_NEG_KEYS.includes(k));
+      const situational = negEntries.filter(([k]) => !HARMLESS_NEG_KEYS.includes(k) && !FATAL_NEG_KEYS.includes(k));
 
       return `
-        <optgroup label="🛡️ NEGATIVOS INOCUOS / TOP ROLL (Bono +25% · Cero o Mínima Penalización)">
+        <optgroup label="🛡️ NEGATIVOS INOCUOS / TOP ROLL (Bono +23.75% · Mínima Penalización)">
           ${harmless.map(([k, s]) => `
             <option value="${k}" ${k === selectedKey ? 'selected' : ''}>
               ⭐ - ${s.name} ${s.note ? `(${s.note})` : ''}
             </option>
           `).join('')}
         </optgroup>
-        <optgroup label="⚠️ NEGATIVOS MODERADOS / SITUACIONALES (Activan Bono +25%)">
+        <optgroup label="⚠️ NEGATIVOS MODERADOS / SITUACIONALES (Válidos en juego)">
           ${situational.map(([k, s]) => `
             <option value="${k}" ${k === selectedKey ? 'selected' : ''}>
               🔹 - ${s.name} ${s.note ? `(${s.note})` : ''}
@@ -744,12 +783,17 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
     let currentSpliceVal = null;
     let lockedSlotIdx = -1; // -1 = sin candado
 
-    // Slots iniciales
+    // Slots iniciales adaptados a la clase de arma (Melee vs Armas de fuego)
+    const defaultPos = catKey === 'melee'
+      ? ['critical_damage', 'range', 'attack_speed']
+      : ['multishot', 'critical_damage', 'critical_chance'];
+    const defaultNeg = catKey === 'melee' ? 'finisher_damage' : 'zoom';
+
     let slots = [
-      { id: 0, type: 'pos', stat: 'multishot', val: null },
-      { id: 1, type: 'pos', stat: 'critical_damage', val: null },
-      { id: 2, type: 'pos', stat: 'critical_chance', val: null },
-      { id: 3, type: 'neg', stat: 'zoom', val: null }
+      { id: 0, type: 'pos', stat: defaultPos[0], val: null },
+      { id: 1, type: 'pos', stat: defaultPos[1], val: null },
+      { id: 2, type: 'pos', stat: defaultPos[2], val: null },
+      { id: 3, type: 'neg', stat: defaultNeg, val: null }
     ];
 
     function calculateSpliceRange(spliceKey, disposition, configType) {
@@ -815,29 +859,21 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
     }
 
     function syncSlotsForCfg(cfg) {
+      const validNeg = (s) => s && s.type === 'neg' && table[s.stat] && !table[s.stat].positiveOnly;
+      const validPos = (s, fallback) => (s && s.type === 'pos' && table[s.stat]) ? s : { id: 0, type: 'pos', stat: fallback, val: null };
+      const existingNeg = slots.find(validNeg) || { id: 3, type: 'neg', stat: defaultNeg, val: null };
+      const p1 = validPos(slots[0], defaultPos[0]);
+      const p2 = validPos(slots[1], defaultPos[1]);
+      const p3 = validPos(slots[2], defaultPos[2]);
+
       if (cfg === '2pos_1neg') {
-        slots = [
-          slots[0] || { id: 0, type: 'pos', stat: 'multishot', val: null },
-          slots[1] || { id: 1, type: 'pos', stat: 'critical_damage', val: null },
-          slots.find(s => s.type === 'neg') || { id: 2, type: 'neg', stat: 'zoom', val: null }
-        ];
+        slots = [p1, p2, existingNeg];
       } else if (cfg === '3pos_1neg') {
-        const p1 = slots[0] || { id: 0, type: 'pos', stat: 'multishot', val: null };
-        const p2 = slots[1] || { id: 1, type: 'pos', stat: 'critical_damage', val: null };
-        const p3 = slots[2] && slots[2].type === 'pos' ? slots[2] : { id: 2, type: 'pos', stat: 'critical_chance', val: null };
-        const n1 = slots.find(s => s.type === 'neg') || { id: 3, type: 'neg', stat: 'zoom', val: null };
-        slots = [p1, p2, p3, n1];
+        slots = [p1, p2, p3, existingNeg];
       } else if (cfg === '2pos_0neg') {
-        slots = [
-          slots[0] || { id: 0, type: 'pos', stat: 'multishot', val: null },
-          slots[1] || { id: 1, type: 'pos', stat: 'critical_damage', val: null }
-        ];
+        slots = [p1, p2];
       } else if (cfg === '3pos_0neg') {
-        slots = [
-          slots[0] || { id: 0, type: 'pos', stat: 'multishot', val: null },
-          slots[1] || { id: 1, type: 'pos', stat: 'critical_damage', val: null },
-          slots[2] && slots[2].type === 'pos' ? slots[2] : { id: 2, type: 'pos', stat: 'critical_chance', val: null }
-        ];
+        slots = [p1, p2, p3];
       }
       if (lockedSlotIdx >= slots.length) lockedSlotIdx = -1;
     }
@@ -1733,12 +1769,12 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
 
         dropdown.innerHTML = matches.map((m, idx) => {
           const esName = t(m.n, m.n);
-          const stars = '●'.repeat(Math.min(5, Math.max(1, Math.round(m.dis)))) + '○'.repeat(Math.max(0, 5 - Math.round(m.dis)));
+          const { pips, stars } = formatDispositionStars(m.dis);
           return `
             <div class="riven-search-item ${idx === 0 ? 'active' : ''}" data-slug="${m.slug}">
               <div class="rsi-info">
                 <span class="rsi-name">${esc(esName)} <small>(${esc(m.n)})</small></span>
-                <span class="rsi-meta">${esc(m.rt.toUpperCase())} · Maestría ${m.mr} · Disposición: ${m.dis.toFixed(2)}x</span>
+                <span class="rsi-meta">${esc(m.rt.toUpperCase())} · Maestría ${m.mr} · Disposición: ${m.dis.toFixed(2)}x (${pips}/5)</span>
               </div>
               <span class="rsi-stars">${stars}</span>
             </div>
@@ -1822,4 +1858,15 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
   }
 
   renderView();
+
+  // Sincronizar precios semanales oficiales de Digital Extremes + disposiciones al día de warframe.market
+  fetchRivenMetaLive(false).then((meta) => {
+    if (!meta || !root.isConnected) return;
+    if (Array.isArray(meta.weapons) && meta.weapons.length) {
+      weapons = meta.weapons;
+      const updated = weapons.find((w) => w.slug === currentWeapon.slug);
+      if (updated) currentWeapon = updated;
+    }
+    renderView();
+  });
 }
