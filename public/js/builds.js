@@ -30,7 +30,7 @@ export const FRAME_BUILDS = [
         type: 'Tomo Exaltado de Sabiduría',
         icon: '📖',
         slot: 'Secondary',
-        exilus: 'Gunslinger',
+        exilus: 'Lethal Momentum',
         mods: ['Galvanized Diffusion', 'Lethal Torrent', 'Jahu Canticle', 'Vome Invocation', 'Primed Pistol Gambit', 'Primed Target Cracker', 'Convulsion', 'Pistol Pestilence'],
         arcanes: ['Secondary Fortifier', 'Secondary Outburst'],
         elements: 'Corrosivo + Proyectiles Perforantes de Tomo',
@@ -141,7 +141,7 @@ export const FRAME_BUILDS = [
         icon: '💥',
         slot: 'Melee',
         stance: 'Crushing Ruin',
-        exilus: 'Melee Elementalist',
+        exilus: "Discipline's Merit",
         mods: ['Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Gladiator Might', 'Primed Fever Strike', 'North Wind', 'Sacrificial Steel', 'Primed Pressure Point'],
         arcanes: ['Melee Crescendo', 'Melee Exposure'],
         elements: 'Viral (Frío + Toxina) + Daño Crítico Puro de Statstick',
@@ -713,7 +713,7 @@ export const FRAME_BUILDS = [
         icon: '🗡️',
         slot: 'Melee',
         stance: 'Crushing Ruin',
-        exilus: 'Melee Elementalist',
+        exilus: "Discipline's Merit",
         mods: ['Primed Pressure Point', 'Blood Rush', 'Organ Shatter', 'Primed Fever Strike', 'Shocking Touch', 'Molten Impact', 'Gladiator Might', 'Spoiled Strike'],
         arcanes: ['Melee Exposure', 'Melee Crescendo'],
         elements: 'Radiación + Viral / Daño Melee Plano',
@@ -843,7 +843,7 @@ export const FRAME_BUILDS = [
         icon: '🐾',
         slot: 'Melee',
         stance: 'Malicious Raptor',
-        exilus: 'Melee Elementalist',
+        exilus: "Discipline's Merit",
         mods: ['Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Condition Overload', 'Gladiator Might', 'Primed Fever Strike', 'Shocking Touch', 'Carnis Mandible'],
         arcanes: ['Melee Influence', 'Melee Duplicate'],
         elements: 'Corrosivo + Electricidad (Contagio Melee Influence)',
@@ -877,8 +877,8 @@ export const FRAME_BUILDS = [
         type: 'Espada Exaltada de Ondas Cortantes',
         icon: '🗡️',
         slot: 'Melee',
-        exilus: 'Melee Elementalist',
-        mods: ['Sacrificial Steel', 'Sacrificial Pressure', 'Organ Shatter', 'Condition Overload', 'Gladiator Might', 'Primed Fever Strike', 'North Wind', 'Archon Stretch'],
+        exilus: "Discipline's Merit",
+        mods: ['Sacrificial Steel', 'Sacrificial Pressure', 'Organ Shatter', 'Condition Overload', 'Gladiator Might', 'Primed Fever Strike', 'North Wind', 'Shocking Touch'],
         arcanes: ['Melee Influence', 'Melee Exposure'],
         elements: 'Viral + Electricidad (o Corrosivo con emisivo de Espada Cromática)',
         notes: 'Espada Cromática (Chromatic Blade) transforma todo el daño en elemental con un +300% de probabilidad de estado. En combinación con Melee Influence y daño eléctrico, cada onda expansiva electrocuta y despedaza a todos los enemigos adyacentes a través del mapa.'
@@ -912,7 +912,7 @@ export const FRAME_BUILDS = [
         icon: '🐾',
         slot: 'Melee',
         stance: '',
-        exilus: 'Melee Elementalist',
+        exilus: "Discipline's Merit",
         mods: ['Sacrificial Steel', 'Organ Shatter', 'Gladiator Might', 'Condition Overload', 'Blood Rush', 'Primed Fever Strike', 'Shocking Touch', 'Primed Pressure Point'],
         arcanes: ['Melee Duplicate', 'Melee Animosity'],
         elements: 'Corrosivo + Cortante Puro',
@@ -985,6 +985,98 @@ export const FRAME_BUILDS = [
         arcanes: ['Primary Deadhead', 'Primary Merciless'],
         elements: 'Viral + Cortes Forzados por Hunter Munitions',
         notes: 'Disparo Concentrado (Concentrated Arrow) transforma las flechas en un único proyectil que al impactar en la cabeza detona una explosión masiva con +50% de probabilidad crítica plana en un radio de 7 metros, vaporizando salas completas.'
+      }
+    ]
+  }]),
+
+  // === 38. URIEL ===
+  F('Uriel', [{
+    name: 'Fuego Infernal & Nuke de Camino de Acero',
+    role: 'DPS Elemental de Área & Control Absoluto (Top Meta Oficial)',
+    author: 'Meta Comunidad SP',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+uriel+steel+path+build',
+    aura: 'Brief Respite',
+    exilus: 'Primed Sure Footed',
+    mods: ['Blind Rage', 'Transient Fortitude', 'Stretch', 'Overextended', 'Primed Continuity', 'Primed Flow', 'Equilibrium', 'Rolling Guard'],
+    arcanes: ['Molt Augmented', 'Arcane Energize'],
+    helminth: { ability: 'Nutrir (Grendel) o Roar (Rhino)', replaces: 'Habilidad situacional según rotación' },
+    shards: [
+      { type: 'crimson', tau: true, stat: '+15% Fuerza de Habilidad' },
+      { type: 'crimson', tau: true, stat: '+15% Fuerza de Habilidad' },
+      { type: 'amber', tau: true, stat: '+37.5% Velocidad de casteo' },
+      { type: 'amber', tau: true, stat: '+37.5% Velocidad de casteo' },
+      { type: 'crimson', tau: true, stat: '+15% Duración de Habilidad' }
+    ],
+    focus: 'Madurai',
+    notes: 'Uno de los Warframes más jugados en Camino de Acero según las estadísticas oficiales de Digital Extremes. Combina rango y fuerza masiva para limpiar salas completas mientras Brief Respite + Rolling Guard garantizan supervivencia constante.'
+  }]),
+
+  // === 39. JADE ===
+  F('Jade', [{
+    name: 'Gloria en lo Alto (Vuelo Infinito & Strip de Armadura)',
+    role: 'Soporte Aéreo DPS, Buff de Escuadrón & Reducción de Armadura',
+    author: 'Meta Comunidad SP',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+jade+steel+path+build',
+    aura: 'Aerodynamic',
+    exilus: 'Aviator',
+    mods: ['Blind Rage', 'Primed Continuity', 'Primed Flow', 'Stretch', 'Transient Fortitude', 'Archon Vitality', 'Equilibrium', 'Adaptation'],
+    arcanes: ['Arcane Velocity', 'Molt Augmented'],
+    helminth: { ability: 'Nutrir (Grendel) o Roar (Rhino)', replaces: 'Habilidad 1 (Juicio de Luz) solo en build de armas' },
+    shards: [
+      { type: 'crimson', tau: true, stat: '+15% Fuerza de Habilidad' },
+      { type: 'crimson', tau: true, stat: '+15% Fuerza de Habilidad' },
+      { type: 'topaz', tau: true, stat: '+15% Probabilidad Crítica de Secundarias al matar con Calor' },
+      { type: 'amber', tau: true, stat: '+37.5% Velocidad de casteo' },
+      { type: 'azure', tau: true, stat: '+75 Energía Máxima' }
+    ],
+    focus: 'Zenurik',
+    notes: 'Jade destaca por su doble ranura de Aura (combina Aerodynamic + Growing Power/Combat Discipline), reducción de armadura en cono con Ophanim Eyes y daño explosivo de Calor con Glory on High. Archon Vitality duplica todos sus procs de Fuego y Arcane Velocity dispara la cadencia de su arma exaltada.',
+    loadout: [
+      {
+        name: 'Gloria (Glory on High)',
+        type: 'Arma Secundaria Exaltada Aérea',
+        icon: '✨',
+        slot: 'Secondary',
+        exilus: 'Lethal Momentum',
+        mods: ['Galvanized Diffusion', 'Galvanized Shot', 'Lethal Torrent', 'Primed Target Cracker', 'Primed Pistol Gambit', 'Primed Heated Charge', 'Pistol Pestilence', 'Frostbite'],
+        arcanes: ['Secondary Enervate', 'Cascadia Flare'],
+        elements: 'Viral + Calor Explosivo (Duplicado por Archon Vitality)',
+        notes: 'Aplica marca de Juicio con el disparo primario y detona explosiones masivas en área con el disparo secundario; Secondary Enervate y Arcane Velocity convierten a Glory en una lluvia continua de críticos naranjas y rojos.'
+      }
+    ]
+  }]),
+
+  // === 40. CYTE-09 ===
+  F('Cyte-09', [{
+    name: 'Francotirador Fantasma & Neutralizer (One-Shot a través de Muros)',
+    role: 'Invisibilidad Infinita, Wallhack & Multiplicador Elemental Universal',
+    author: 'Meta Comunidad SP',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+cyte-09+steel+path+build',
+    aura: 'Brief Respite',
+    exilus: 'Primed Sure Footed',
+    mods: ['Blind Rage', 'Transient Fortitude', 'Primed Continuity', 'Narrow Minded', 'Primed Flow', 'Stretch', 'Equilibrium', 'Rolling Guard'],
+    arcanes: ['Arcane Crepuscular', 'Molt Augmented'],
+    helminth: { ability: 'Sin Helminto (su kit base es perfecto)', replaces: 'Ninguna (las 4 habilidades tienen sinergia total)' },
+    shards: [
+      { type: 'crimson', tau: true, stat: '+15% Fuerza de Habilidad' },
+      { type: 'crimson', tau: true, stat: '+15% Fuerza de Habilidad' },
+      { type: 'crimson', tau: true, stat: '+15% Duración de Habilidad' },
+      { type: 'amber', tau: true, stat: '+37.5% Velocidad de casteo' },
+      { type: 'crimson', tau: true, stat: '+37.5% Daño Crítico de Armas Primarias' }
+    ],
+    focus: 'Madurai',
+    notes: 'Activa Seek para revelar puntos débiles a través de las paredes, Evade para mantener invisibilidad infinita con cada baja a la cabeza y Resupply para inyectar daño elemental forzado (Eléctrico/Explosivo/Frío) en cada cargador. Arcane Crepuscular otorga +30% Fuerza y +3x Multiplicador Crítico final mientras eres invisible.',
+    loadout: [
+      {
+        name: 'Neutralizer',
+        type: 'Rifle de Francotirador Exaltado con Rebote de Puntos Débiles',
+        icon: '🎯',
+        slot: 'Primary',
+        exilus: 'Vigilante Supplies',
+        mods: ['Galvanized Chamber', 'Critical Delay', 'Vital Sense', 'Serration', 'Primed Cryo Rounds', 'Malignant Force', 'Bladed Rounds', 'Rifle Elementalist'],
+        arcanes: ['Primary Deadhead', 'Primary Acuity'],
+        elements: 'Viral + Elemento Forzado de Resupply (Rebote en Cadena)',
+        notes: 'Cada disparo a la cabeza rebota automáticamente hacia otros puntos débiles cercanos con daño millonario. Combina Resupply Eléctrico o Explosivo para borrar escuadrones enteros a través de paredes en Camino de Acero.'
       }
     ]
   }]),
@@ -1160,9 +1252,9 @@ export const WEAPON_BUILDS = [
     author: 'eduiy16',
     videoUrl: 'https://www.youtube.com/watch?v=AUZIYQHYJT_zcuUES0t1pNJjcZH_F0XfManPYVLUU13veWSG1f1CHV_a_UJ4mqEyXygxxx1P1BLACBrhOX_-2aM5aCD5DHJUHHKG9TebDSXkcysmMQR1j4D7pm_3oOPFbR8LOM8e',
     stance: 'Gleaming Talon',
-    exilus: 'Melee Elementalist',
+    exilus: "Discipline's Merit",
     mods: ['Killing Blow', 'Corrupt Charge', 'Organ Shatter', 'Sacrificial Steel', 'Volatile Quick Return', 'Primed Pressure Point', 'Melee Elementalist', 'Gladiator Might'],
-    arcanes: ['Melee Duplicate', 'Arcane Strike'],
+    arcanes: ['Melee Exposure', 'Melee Duplicate'],
     elements: 'Corte Puro 100% Forzado en Detonación Aérea',
     notes: 'Lanza la guja y presiona el botón de ataque pesado en pleno vuelo para detonarla en el aire. Inflige cortes forzados de millones de daño por segundo que ignoran por completo la armadura enemiga.'
   },
@@ -1173,9 +1265,9 @@ export const WEAPON_BUILDS = [
     author: 'eduiy16',
     videoUrl: 'https://www.youtube.com/@eduiy16',
     stance: 'Sovereign Outcast',
-    exilus: 'Melee Elementalist',
+    exilus: "Discipline's Merit",
     mods: ['Condition Overload', 'Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Berserker Fury', 'Carnis Mandible', 'Primed Reach', 'Melee Elementalist'],
-    arcanes: ['Melee Duplicate', 'Arcane Strike'],
+    arcanes: ['Melee Duplicate', 'Melee Influence'],
     elements: 'Cortante Forzado de Postura + Viral',
     notes: 'La postura Sovereign Outcast contiene golpes cortantes garantizados en sus combos neutrales y hacia adelante. Con Blood Rush y combo 12x conecta críticos rojos sin cesar.'
   },
@@ -1186,9 +1278,9 @@ export const WEAPON_BUILDS = [
     author: 'eduiy16',
     videoUrl: 'https://www.youtube.com/watch?v=AUZIYQEaN6z_cFv7nKGwTBAsh1KLbjqfrV7DQO4l74UHmXaU3aeg_4Xzh91imlDq_quO_klHeyGzx5urjjJXXpwxrqmMYK2V7Tsw3HTmR2i4Bo4Jo57F_a8cL5LKeLwhuzxoJRhN',
     stance: 'Iron Phoenix',
-    exilus: 'Melee Elementalist',
+    exilus: "Discipline's Merit",
     mods: ['Condition Overload', 'Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Berserker Fury', 'Primed Reach', 'Virulent Scourge', 'Vicious Frost'],
-    arcanes: ['Melee Influence', 'Arcane Strike'],
+    arcanes: ['Melee Influence', 'Melee Exposure'],
     elements: 'Viral + Electricidad en Cadena (Melee Influence)',
     notes: 'Cuenta con un 35% de probabilidad crítica base sobresaliente. Al activar Melee Influence, propaga todo el daño elemental y de estado a todos los enemigos en un radio de 20 metros.'
   },
@@ -1199,9 +1291,9 @@ export const WEAPON_BUILDS = [
     author: 'eduiy16',
     videoUrl: 'https://www.youtube.com/@eduiy16',
     stance: 'Blind Justice',
-    exilus: 'Melee Elementalist',
+    exilus: "Discipline's Merit",
     mods: ['Condition Overload', 'Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Berserker Fury', 'Primed Reach', 'Carnis Mandible', 'Melee Elementalist'],
-    arcanes: ['Melee Duplicate', 'Arcane Strike'],
+    arcanes: ['Melee Duplicate', 'Melee Influence'],
     elements: 'Cortante Puro con Multiplicadores de Postura',
     notes: 'Blind Justice tiene el combo de embestida hacia adelante más fluido y rápido de Warframe con cortes garantizados y multiplicadores de daño plano.'
   },
@@ -1236,7 +1328,7 @@ export const WEAPON_BUILDS = [
     author: 'eduiy16',
     videoUrl: 'https://www.youtube.com/results?search_query=warframe+felarx+eduiy16',
     exilus: 'Fatal Acceleration',
-    mods: ['Galvanized Hell', 'Galvanized Savvy', 'Primed Point Blank', 'Scattering Virulence', 'Toxic Barrage', 'Frigid Blast', 'Blaze', 'Shotgun Elementalist'],
+    mods: ['Galvanized Hell', 'Galvanized Savvy', 'Primed Point Blank', 'Scattering Inferno', 'Toxic Barrage', 'Frigid Blast', 'Blaze', 'Shotgun Elementalist'],
     arcanes: ['Primary Deadhead'],
     elements: 'Viral + Fuego + Radiación (No-Crítico x2000%)',
     incarnon: [
@@ -1369,7 +1461,7 @@ export const WEAPON_BUILDS = [
     author: 'Helter hxz',
     videoUrl: 'https://www.youtube.com/results?search_query=warframe+praedos+helter+hxz',
     stance: 'Sovereign Outcast',
-    exilus: 'Melee Elementalist',
+    exilus: "Discipline's Merit",
     mods: ['Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Condition Overload', 'Gladiator Might', 'Primed Fever Strike', 'North Wind', 'Primed Reach'],
     arcanes: ['Melee Influence', 'Melee Exposure'],
     elements: 'Viral + Cortante (Alcance y Movilidad +20%)',
@@ -1399,7 +1491,7 @@ export const WEAPON_BUILDS = [
     author: 'Helter hxz',
     videoUrl: 'https://www.youtube.com/results?search_query=warframe+phantasma+prime+helter+hxz',
     exilus: 'Fatal Acceleration',
-    mods: ['Galvanized Hell', 'Galvanized Savvy', 'Toxic Barrage', 'Frigid Blast', 'Scattering Virulence', 'Blaze', 'Shotgun Elementalist', 'Primed Cleanse Grineer'],
+    mods: ['Galvanized Hell', 'Galvanized Savvy', 'Toxic Barrage', 'Frigid Blast', 'Scattering Inferno', 'Blaze', 'Shotgun Elementalist', 'Primed Cleanse Grineer'],
     arcanes: ['Primary Merciless'],
     elements: 'Radiación + Viral + Fuego (30+ stacks por segundo)',
     notes: 'La escopeta de rayo con mayor cadencia de estados del juego. Aplica cientos de acumulaciones de calor en 2 segundos, derritiendo la armadura y la barra de vida de cualquier enemigo en Camino de Acero.'
@@ -1415,5 +1507,132 @@ export const WEAPON_BUILDS = [
     arcanes: ['Primary Deadhead', 'Primary Merciless'],
     elements: 'Viral + Sangrado Slash + Granadas Aéreas en Área',
     notes: 'Disparo primario de impacto crítico colosal para objetivos individuales y disparo secundario detonable a distancia que barre grupos en el aire.'
+  },
+
+  // ==================== TOP META OFICIAL DE (INCARNON / CODA / TENET) ====================
+  {
+    name: 'Okina Prime',
+    slot: 'Melee',
+    role: 'Dagas Dobles Incarnon #1 del Meta Oficial (Melee Influence + Dagas Espectrales)',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+okina+prime+incarnon+steel+path+build',
+    stance: 'Spinning Needle',
+    exilus: "Discipline's Merit",
+    mods: ['Condition Overload', 'Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Berserker Fury', 'Primed Reach', 'Shocking Touch', 'Melee Elementalist'],
+    arcanes: ['Melee Influence', 'Melee Exposure'],
+    elements: 'Frío Innato (Incarnon) + Electricidad Propagada en 20m',
+    incarnon: [
+      'Evolución II: Velocidad de Movimiento +30% y +Daño Base',
+      'Evolución III: Alcance Aumentado / Combo Pausado',
+      'Evolución IV: Ventaja Crítica / Estado Híbrido (Dispara Dagas Espectrales de Frío al matar)'
+    ],
+    notes: 'El arma Cuerpo a Cuerpo más jugada en MR 30+ según Digital Extremes. Al activar su forma Incarnon, cada baja invoca dagas espectrales que buscan enemigos cercanos aplicando Frío mientras Melee Influence propaga Electricidad y estados por toda la habitación.'
+  },
+  {
+    name: 'Sancti Magistar',
+    slot: 'Melee',
+    role: 'Martillo Incarnon Heavy Slam Nuke & Curación de Área',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+sancti+magistar+incarnon+slam+build',
+    stance: 'Crushing Ruin',
+    exilus: "Dreamer's Wrath",
+    mods: ['Sacrificial Steel', 'Killing Blow', 'Amalgam Organ Shatter', 'Corrupt Charge', 'Seismic Wave', 'Primed Pressure Point', 'Primed Fever Strike', 'Shocking Touch'],
+    arcanes: ['Melee Influence', 'Melee Exposure'],
+    elements: 'Corrosivo / Eléctrico + Onda Sísmica Heavy Slam + Curación Pasiva',
+    incarnon: [
+      'Evolución II: Aplastamiento Sísmico (+Radio de Slam y +Daño Base)',
+      'Evolución III: Alcance de Golpe en el Suelo (+100% Radio Slam)',
+      'Evolución IV: Probabilidad Crítica Plana (+16% CC base y Multiplicador Crítico)'
+    ],
+    notes: 'Uno de los mejores martillos de Golpe Pesado contra el Suelo (Heavy Slam) y curación de área del juego. Cada impacto pesado borra oleadas enteras en Camino de Acero, cura al escuadrón y otorga resistencia pasiva al estado.'
+  },
+  {
+    name: 'Latron Prime',
+    slot: 'Primary',
+    role: 'Rifle Incarnon Rebotante con Reducción Total de Armadura',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+latron+prime+incarnon+steel+path+build',
+    exilus: 'Vigilante Supplies',
+    mods: ['Galvanized Chamber', 'Critical Delay', 'Vital Sense', 'Hunter Munitions', 'Malignant Force', 'Primed Cryo Rounds', 'Primed Shred', 'Rifle Elementalist'],
+    arcanes: ['Primary Merciless', 'Primary Deadhead'],
+    elements: 'Viral + Fuego (Incarnon) + Reducción 100% Armadura (Flensing Spikes)',
+    incarnon: [
+      'Evolución II: Flensing Spikes (Cada golpe de Perforación elimina 20% de armadura)',
+      'Evolución III: Eficiencia / Recarga Rápida',
+      'Evolución IV: Crítico Doble (+Probabilidad y Multiplicador Crítico en Incarnon)'
+    ],
+    notes: 'En modo Incarnon dispara esferas explosivas de Calor que rebotan entre paredes y enemigos con críticos rojos masivos, mientras Flensing Spikes deja sin armadura a Jefes, Acólitos y Eximus en un segundo.'
+  },
+  {
+    name: 'Furis',
+    slot: 'Secondary',
+    role: 'Lanzallamas Incarnon de Calor Extremo (Top 3 Secundarias SP)',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+furis+incarnon+steel+path+build',
+    exilus: 'Lethal Momentum',
+    mods: ['Galvanized Diffusion', 'Galvanized Shot', 'Lethal Torrent', 'Primed Pistol Gambit', 'Primed Target Cracker', 'Primed Heated Charge', 'Scorch', 'Pistol Elementalist'],
+    arcanes: ['Cascadia Flare', 'Secondary Fortifier'],
+    elements: 'Calor Puro Extremo (Cientos de stacks/seg + Cascadia Flare +480%)',
+    incarnon: [
+      'Evolución II: Calor Abrasador (+Daño base masivo y +Estado)',
+      'Evolución III: Cargador / Velocidad de Proyectil (Aumenta alcance del rayo)',
+      'Evolución IV: Probabilidad Crítica y Estado Híbrido'
+    ],
+    notes: 'Una de las secundarias con mayor DPS sostenido de todo Warframe. Su forma Incarnon la transforma en un lanzallamas continuo que apila cientos de procs de Calor por segundo, cargando Cascadia Flare al máximo al instante y derritiendo cualquier enemigo en Camino de Acero.'
+  },
+  {
+    name: 'Hate',
+    slot: 'Melee',
+    role: 'Guadaña Incarnon de Proyectiles Explosivos & Burning Hate',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+hate+incarnon+burning+hate+build',
+    stance: 'Reaping Spiral',
+    exilus: "Dreamer's Wrath",
+    mods: ['Condition Overload', 'Blood Rush', 'Weeping Wounds', 'Organ Shatter', 'Berserker Fury', 'Primed Reach', 'Burning Hate', 'Melee Elementalist'],
+    arcanes: ['Melee Influence', 'Melee Afflictions'],
+    elements: 'Cortante Forzado + Calor Explosivo Incarnon (+120% Daño de Estado)',
+    incarnon: [
+      'Evolución II: Velocidad de Ataque y Daño Base (+Alcance)',
+      'Evolución III: Eficiencia de Combo / Velocidad de Ataque Pesado',
+      'Evolución IV: Crítico Puro o Híbrido (Proyectiles Incarnon de Fuego en cada ataque)'
+    ],
+    notes: 'Equipada con el mod exclusivo Burning Hate (de Onda Nocturna), cada golpe Incarnon lanza cuchillas explosivas de Calor que multiplican el daño de estado sobre enemigos ardiendo. Brutal tanto en combo ligero con Tennokai como en ataque pesado.'
+  },
+  {
+    name: 'Tenet Cycron',
+    slot: 'Secondary',
+    role: 'Rayo Encadenado de Batería Infinita & Cascadia Flare',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+tenet+cycron+steel+path+build',
+    exilus: 'Ruinous Extension',
+    mods: ['Galvanized Diffusion', 'Galvanized Shot', 'Lethal Torrent', 'Primed Pistol Gambit', 'Primed Target Cracker', 'Pistol Pestilence', 'Frostbite', 'Pistol Elementalist'],
+    arcanes: ['Cascadia Flare', 'Secondary Fortifier'],
+    elements: 'Bono Magnético (Progenitor) + Viral + Calor Innato (Batería Infinita)',
+    notes: 'A diferencia del Kuva Nukor, la Tenet Cycron tiene batería autorrecargable (munición infinita) y alta probabilidad crítica. Con progenitor Magnético destroza Sobreguardia Eximus mientras encadena Viral y Calor a 3 enemigos con Cascadia Flare.'
+  },
+  {
+    name: 'Xoris',
+    slot: 'Melee',
+    role: 'Guja de Electricidad Forzada & Nuke Masivo con Melee Influence',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+xoris+melee+influence+steel+path+build',
+    stance: 'Astral Twilight',
+    exilus: "Discipline's Merit",
+    mods: ['Killing Blow', 'Corrupt Charge', 'Amalgam Organ Shatter', 'Sacrificial Steel', 'Volatile Quick Return', 'Primed Pressure Point', 'Melee Elementalist', 'Primed Fever Strike'],
+    arcanes: ['Melee Influence', 'Melee Exposure'],
+    elements: 'Electricidad 100% Forzada en Detonación + Propagación 20m (Influence)',
+    notes: 'La reina absoluta de limpieza de habitaciones en Camino de Acero. Su detonación pesada en el aire aplica Electricidad garantizada en un radio enorme, activando Melee Influence al instante para electrocutar y borrar a todos los enemigos a 20 metros a la redonda.'
+  },
+  {
+    name: 'Dual Coda Torxica',
+    slot: 'Secondary',
+    role: 'Pistolas Dobles Coda Technocyte de Esporas & Frío Explosivo',
+    author: 'Meta Oficial DE',
+    videoUrl: 'https://www.youtube.com/results?search_query=warframe+dual+coda+torxica+steel+path+build',
+    exilus: 'Lethal Momentum',
+    mods: ['Galvanized Diffusion', 'Galvanized Shot', 'Lethal Torrent', 'Primed Pistol Gambit', 'Primed Target Cracker', 'Pistol Pestilence', 'Primed Heated Charge', 'Pistol Elementalist'],
+    arcanes: ['Secondary Enervate', 'Secondary Fortifier'],
+    elements: 'Esporas Coda + Frío Innato + Viral + Calor / Magnético (60% Progenitor)',
+    notes: 'Una de las secundarias Coda más populares del meta actual. Al matar enemigos afectados por sus esporas, libera pulsos de Frío y daño en cadena a objetivos cercanos, combinando limpieza rápida de hordas y gran daño sostenido contra Eximus.'
   }
 ];

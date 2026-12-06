@@ -6979,3 +6979,80 @@ button.btn-riven-lock.locked {
   justify-content: center;
   margin: 20px 0 8px 0;
 }
+
+/* ==================== BUILDS EN VIVO (TIERS DE, COSTO PL, ARCANO ÚNICO) ==================== */
+.builds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.builds-sort-select {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: .86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.builds-sort-select:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.build-tier-badge {
+  color: #fff !important;
+  border: none !important;
+  font-weight: 800;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+}
+
+.build-cost-badge {
+  background: rgba(232, 196, 106, .16) !important;
+  border: 1px solid rgba(232, 196, 106, .48) !important;
+  color: #fde68a !important;
+  font-weight: 800;
+}
+
+.wf-arcanes-column.is-single-arcane {
+  justify-content: center;
+  gap: 10px;
+}
+
+.wf-arcane-alt-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(15, 23, 42, .75);
+  border: 1px dashed rgba(148, 163, 184, .32);
+  text-align: center;
+  font-size: .72rem;
+  line-height: 1.25;
+}
+
+.wf-arcane-alt-pill .alt-lbl {
+  color: #94a3b8;
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: .64rem;
+  letter-spacing: .5px;
+}
+
+.wf-arcane-alt-pill .alt-name {
+  color: #e2e8f0;
+  font-weight: 700;
+}
+
+.wf-arcane-alt-pill .alt-price {
+  color: #fde68a;
+  font-weight: 800;
+  font-size: .7rem;
+}

@@ -333,6 +333,14 @@ function resolveLiveRivenPricing(weapon, weeklyByKey) {
   if (!hit || (!hit.unrolled && !hit.rerolled)) {
     return {
       isLive: false,
+      uLow: fallback.unrolledMin,
+      uHigh: fallback.unrolledMax,
+      rLow: fallback.decentMin,
+      rHigh: fallback.decentMax,
+      sLow: Math.round(fallback.decentMax * 1.25),
+      sHigh: Math.round(fallback.godMin * 0.9),
+      godLow: fallback.godMin,
+      maxReal: fallback.godMax,
       unrolledRange: `${fallback.unrolledMin} – ${fallback.unrolledMax}`,
       unrolledSub: 'Estimado · sin ventas DE esta semana',
       decentRange: `${fallback.decentMin} – ${fallback.decentMax}`,
@@ -354,10 +362,21 @@ function resolveLiveRivenPricing(weapon, weeklyByKey) {
   const rLow = Math.max(uLow, Math.min(r.median || r.avg, r.avg || r.median));
   const rHigh = Math.max(rLow, Math.max(r.median || r.avg, r.avg || r.median));
   const maxReal = Math.max(rHigh, r.max || Math.round(rHigh * 2));
+  const sLow = rHigh;
+  const sHigh = Math.max(sLow, Math.round(rHigh + (maxReal - rHigh) * 0.45));
+  const godLow = Math.max(rHigh, Math.round(rHigh + (maxReal - rHigh) * 0.35));
   const pop = Math.max(r?.pop || 0, u?.pop || 0);
 
   return {
     isLive: true,
+    uLow,
+    uHigh,
+    rLow,
+    rHigh,
+    sLow,
+    sHigh,
+    godLow,
+    maxReal,
     unrolledRange: `${uLow.toLocaleString()} – ${uHigh.toLocaleString()}`,
     unrolledSub: u ? `DE esta semana · Mediana ${u.median}p (Pop ${u.pop})` : 'Basado en ventas DE esta semana',
     decentRange: `${rLow.toLocaleString()} – ${rHigh.toLocaleString()}`,
@@ -1014,33 +1033,39 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
       });
 
       const avgQuality = slotCount > 0 ? (totalPct / slotCount) : 0;
-      let globalTier = 'TIER B (JUGABLE)';
-      let globalColor = '#38bdf8';
-      let priceEst = `${estimateRivenMarketPrices(w).unrolledMin} - ${estimateRivenMarketPrices(w).decentMin} PL`;
+      const lp = resolveLiveRivenPricing(w, rivenMetaLiveCache?.weeklyByKey);
+      const posSlots = slots.filter(s => s.type === 'pos');
+      const negSlot = slots.find(s => s.type === 'neg');
+      const metaPosCount = posSlots.filter(s => table[s.stat]?.isMetaPos).length;
+      const hasHarmlessNeg = negSlot && HARMLESS_NEG_KEYS.includes(negSlot.stat);
+      const hasFatal = slots.some(s => s.stat.startsWith('fatal_') || (s.type === 'neg' && FATAL_NEG_KEYS.includes(s.stat)));
 
-      const hasFatal = slots.some(s => s.stat.startsWith('fatal_'));
+      let globalTier = '⚖️ TIER B (JUGABLE / BASE)';
+      let globalColor = '#94a3b8';
+      let priceEst = `${lp.uLow.toLocaleString()} – ${lp.rLow.toLocaleString()} PL`;
+
       if (hasFatal) {
         globalTier = '☠️ TIER F (NEGATIVO FATAL)';
         globalColor = '#ef4444';
-        priceEst = 'Precio de Chatarra / Unrolled (30 - 80 PL)';
-      } else if (avgQuality >= 90) {
+        priceEst = `Valor base / Unrolled (${lp.uLow.toLocaleString()} – ${lp.uHigh.toLocaleString()} PL)`;
+      } else if (avgQuality >= 88 && metaPosCount >= 2 && (hasHarmlessNeg || !negSlot)) {
         globalTier = '👑 TIER S+ (GOD ROLL SUPREMO)';
         globalColor = 'var(--gold)';
-        priceEst = `${estimateRivenMarketPrices(w).godMin.toLocaleString()} - ${estimateRivenMarketPrices(w).godMax.toLocaleString()}+ PL`;
-      } else if (avgQuality >= 80) {
+        priceEst = `${lp.godLow.toLocaleString()} – ${lp.maxReal.toLocaleString()} PL`;
+      } else if (avgQuality >= 78 && metaPosCount >= 2) {
         globalTier = '🔥 TIER S (EXCELENTE META)';
         globalColor = '#a855f7';
-        priceEst = `${Math.round(estimateRivenMarketPrices(w).decentMax * 1.3)} - ${Math.round(estimateRivenMarketPrices(w).godMin * 0.9)} PL`;
-      } else if (avgQuality >= 65) {
+        priceEst = `${lp.sLow.toLocaleString()} – ${lp.sHigh.toLocaleString()} PL`;
+      } else if (avgQuality >= 65 && metaPosCount >= 1) {
         globalTier = '⚔️ TIER A (JUGABLE / SÓLIDO)';
         globalColor = '#38bdf8';
-        priceEst = `${estimateRivenMarketPrices(w).decentMin} - ${estimateRivenMarketPrices(w).decentMax} PL`;
+        priceEst = `${lp.rLow.toLocaleString()} – ${lp.rHigh.toLocaleString()} PL`;
       }
 
-      const posStatKeys = slots.filter(s => s.type === 'pos').map(s => s.stat);
+      const posStatKeys = posSlots.map(s => s.stat);
       const rivenName = generateRivenName(w.n, posStatKeys);
       const isAnyLocked = lockedSlotIdx !== -1;
-      const disStars = '●'.repeat(Math.min(5, Math.max(1, Math.round(w.dis)))) + '○'.repeat(Math.max(0, 5 - Math.round(w.dis)));
+      const { stars: disStars } = formatDispositionStars(w.dis);
       const hasSplice = currentSplice !== 'none';
       const sRange = hasSplice ? calculateSpliceRange(currentSplice, w.dis, currentCfg) : null;
       if (hasSplice && sRange && (currentSpliceVal === null || isNaN(currentSpliceVal))) {
@@ -1094,7 +1119,7 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
             ${globalTier}
           </div>
           <div class="verdict-price-row">
-            <span class="muted small">Valor Estimado en Mercado:</span>
+            <span class="muted small">${lp.isLive ? '🟢 Valor Mercado Real (DE esta semana):' : 'Valor Estimado en Mercado:'}</span>
             <span class="verdict-price-value">${priceEst}</span>
           </div>
           <p class="builder-advice-text" style="font-size:0.85rem;margin:4px 0 0;">
@@ -1500,16 +1525,17 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
         negRange = calculateRivenStatRange(catKey, w.dis, neg, cfg, true);
       }
 
-      // Evaluar Tier de la tirada
+      // Evaluar Tier de la tirada con precios reales semanales DE
+      const lp = resolveLiveRivenPricing(w, rivenMetaLiveCache?.weeklyByKey);
       let tier = 'TIER B';
       let tierColor = '#94a3b8';
-      let priceEst = '150 - 350 PL';
+      let priceEst = `${lp.uLow.toLocaleString()} – ${lp.rLow.toLocaleString()} PL`;
       let verdictAdvice = '';
 
       if (isFatalNeg) {
         tier = 'TIER F (ARREBATA-BUILDS)';
         tierColor = '#ef4444';
-        priceEst = 'Precio de Chatarra / Unrolled (30 - 80 PL)';
+        priceEst = `Valor base / Unrolled (${lp.uLow.toLocaleString()} – ${lp.uHigh.toLocaleString()} PL)`;
         verdictAdvice = 'El negativo anula por completo la efectividad del arma. Debes volver a rollear con Kuva obligatoriamente.';
       } else {
         const p1Meta = table[pos1]?.isMetaPos;
@@ -1520,22 +1546,22 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
         if (cfg === '2pos_1neg' && metaCount === 2) {
           tier = '👑 TIER S+ (GOD ROLL SUPREMO)';
           tierColor = '#fbbf24';
-          priceEst = `${(estimateRivenMarketPrices(w).godMin).toLocaleString()} - ${(estimateRivenMarketPrices(w).godMax).toLocaleString()}+ PL`;
-          verdictAdvice = '¡Tirada Legendaria! Tienes los mejores positivos potenciados por el multiplicador +25% de un negativo inocuo. Conserva o vende por una fortuna.';
+          priceEst = `${lp.godLow.toLocaleString()} – ${lp.maxReal.toLocaleString()} PL`;
+          verdictAdvice = '¡Tirada Legendaria! Tienes los mejores positivos potenciados por el multiplicador +23.75% de un negativo inocuo. Conserva o vende por el rango alto real de esta semana.';
         } else if (cfg === '3pos_1neg' && metaCount >= 2) {
           tier = '🔥 TIER S (EXCELENTE META)';
           tierColor = '#a855f7';
-          priceEst = `${Math.round(estimateRivenMarketPrices(w).decentMax * 1.3)} - ${Math.round(estimateRivenMarketPrices(w).godMin * 0.9)} PL`;
+          priceEst = `${lp.sLow.toLocaleString()} – ${lp.sHigh.toLocaleString()} PL`;
           verdictAdvice = 'Tirada muy poderosa. 3 estadísticas positivas con negativo inofensivo. Altamente codiciado en el mercado.';
         } else if (metaCount >= 2) {
           tier = '⚔️ TIER A (JUGABLE / MUY BUENO)';
           tierColor = '#38bdf8';
-          priceEst = `${estimateRivenMarketPrices(w).decentMin} - ${estimateRivenMarketPrices(w).decentMax} PL`;
+          priceEst = `${lp.rLow.toLocaleString()} – ${lp.rHigh.toLocaleString()} PL`;
           verdictAdvice = 'Riven muy sólido. Le falta un negativo inofensivo para ser God Roll, pero rinde excelente en juego diario.';
         } else {
           tier = '⚖️ TIER B (PROMEDIO)';
           tierColor = '#94a3b8';
-          priceEst = `${estimateRivenMarketPrices(w).unrolledMin} - ${estimateRivenMarketPrices(w).decentMin} PL`;
+          priceEst = `${lp.uLow.toLocaleString()} – ${lp.rLow.toLocaleString()} PL`;
           verdictAdvice = 'Tirada promedio. Puedes usarla temporalmente o seguir roleando si tienes Kuva excedente.';
         }
       }
@@ -1590,7 +1616,7 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
             ${tier}
           </div>
           <div class="verdict-price-row">
-            <span class="muted small">Valor Estimado en Mercado:</span>
+            <span class="muted small">${lp.isLive ? '🟢 Valor Mercado Real (DE esta semana):' : 'Valor Estimado en Mercado:'}</span>
             <span class="verdict-price-value">${priceEst}</span>
           </div>
           <p class="builder-advice-text">${verdictAdvice}</p>
