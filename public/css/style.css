@@ -6896,3 +6896,86 @@ button.btn-riven-lock.locked {
     max-width: 100%;
   }
 }
+
+
+/* ============================================================================
+   CATÁLOGO COMPLETO DE MODS EN VIVO (UMBRAL / STATS / PAGINACIÓN)
+   ============================================================================ */
+.mod-card-large.is-umbral {
+  border-color: rgba(232, 196, 106, .62) !important;
+  background: linear-gradient(165deg, rgba(40, 28, 18, .92), rgba(11, 14, 24, .98)) !important;
+  box-shadow: 0 8px 26px rgba(232, 196, 106, .14);
+}
+
+.mod-nontrade-flag {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  font-size: .66rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, .9);
+  color: #fde68a;
+  border: 1px solid rgba(232, 196, 106, .48);
+  backdrop-filter: blur(6px);
+}
+
+.mod-en-sub {
+  display: block;
+  font-size: .74rem;
+  margin: -2px 0 6px 0;
+}
+
+.mod-tech-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: .74rem;
+  color: #cbd5e1;
+  margin: 6px 0;
+}
+
+.mod-stats-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  margin: 6px 0 8px 0;
+  border-radius: 9px;
+  background: rgba(6, 10, 20, .7);
+  border: 1px solid rgba(148, 163, 184, .16);
+  font-size: .76rem;
+  color: #bae6fd;
+  line-height: 1.35;
+}
+
+.mod-acq-note {
+  margin: 4px 0 0 0;
+  font-size: .78rem;
+  color: #fde68a;
+  line-height: 1.35;
+}
+
+.mod-wiki-mini {
+  margin-left: auto;
+  font-size: .75rem;
+  font-weight: 700;
+  color: #94a3b8;
+  text-decoration: none;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, .2);
+}
+
+.mod-wiki-mini:hover {
+  color: #f8fafc;
+  border-color: rgba(232, 196, 106, .45);
+  text-decoration: none;
+}
+
+.mods-load-more-wrap {
+  display: flex;
+  justify-content: center;
+  margin: 20px 0 8px 0;
+}

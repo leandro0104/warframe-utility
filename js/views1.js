@@ -309,125 +309,530 @@ export function primes(root) {
   return draw;
 }
 
-// ========================= ARCANOS =========================
+// ========================= ARCANOS (OFICIAL EN VIVO) =========================
+let liveArcanesCache = null;
+let liveArcanesPrices = {};
+
 export function arcanes(root) {
-  const S = { q: '', type: 'all', sort: 'price' };
-  const types = [...new Set(D.arcanes.map((a) => a.type))].sort();
+  const S = { q: '', type: 'all', rarity: 'all', sort: 'price' };
+  let allArcanes = liveArcanesCache?.arcanes || (D.arcanes || []);
+  let liveMeta = liveArcanesCache?.meta || null;
+  let loading = !liveArcanesCache;
+
   root.innerHTML = `
-    <section class="page-head"><h1>🔮 Arcanos</h1>
-      <p>Nombres y descripciones en español. Consulta cómo conseguir cada arcano: probabilidad de drop, enemigo o jefe que lo suelta y precio de venta actual en platino.</p></section>
+    <section class="page-head prime-head-v2">
+      <div class="prime-head-top">
+        <div>
+          <h1>🔮 Arcanos (Oficial en Vivo)</h1>
+          <p>Catálogo oficial sincronizado automáticamente desde el <b>Public Export de Warframe</b> con nombres en español, efectos a Rango Máximo, drops oficiales y precios en vivo de <b>warframe.market</b>.</p>
+        </div>
+        <div class="prime-sync-panel" id="arcanes-sync-panel"></div>
+      </div>
+    </section>
     <div class="status"></div>
     <div class="toolbar">
-      <select data-k="type"><option value="all">Todos los tipos</option>${types.map((typeKey) => `<option value="${esc(typeKey)}">${esc(TYPE_ES[typeKey] || typeKey)}</option>`).join('')}</select>
-      <select data-k="sort"><option value="price">Mayor precio</option><option value="name">Nombre</option></select>
-      <input type="search" data-k="q" placeholder="Buscar arcano en español (ej. Energizar, Gracia, Furia…)">
-    </div><div class="results"></div>`;
+      <select data-k="type" id="arcane-type-select"><option value="all">Todos los tipos</option></select>
+      <select data-k="rarity">
+        <option value="all">Toda rareza</option>
+        <option value="Legendary">⭐ Legendario</option>
+        <option value="Rare">🟡 Raro</option>
+        <option value="Uncommon">🔵 Poco común</option>
+        <option value="Common">🟤 Común</option>
+      </select>
+      <select data-k="sort">
+        <option value="price">💰 Mayor precio</option>
+        <option value="name">🔤 Alfabético (A–Z)</option>
+      </select>
+      <input type="search" data-k="q" placeholder="🔍 Buscar arcano en español o inglés (ej. Energizar, Influencia, Muda…)">
+    </div>
+    <div class="results"></div>`;
+
+  function populateTypes() {
+    const sel = $('#arcane-type-select', root);
+    if (!sel) return;
+    const prev = S.type;
+    const types = [...new Set(allArcanes.map((a) => a.type))].filter(Boolean).sort();
+    sel.innerHTML = `<option value="all">Todos los tipos (${types.length})</option>` +
+      types.map((tk) => `<option value="${esc(tk)}" ${tk === prev ? 'selected' : ''}>${esc(TYPE_ES[tk] || tk)}</option>`).join('');
+  }
+
+  function renderSyncPanel() {
+    const panel = $('#arcanes-sync-panel', root);
+    if (!panel) return;
+    let timeTxt = '';
+    if (liveMeta?.updatedAt) {
+      try {
+        timeTxt = new Intl.DateTimeFormat('es-CL', {
+          timeZone: 'America/Santiago',
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).format(new Date(liveMeta.updatedAt)) + ' hrs (CL)';
+      } catch {}
+    }
+    const isLive = !!liveMeta?.live;
+    panel.innerHTML = `
+      <div class="prime-sync-badge ${isLive ? 'is-live' : ''}">
+        <span class="${isLive ? 'live-pulse' : 'sync-dot-warn'}"></span>
+        <div>
+          <b>${loading ? 'Sincronizando arcanos oficiales…' : isLive ? `${fmt(allArcanes.length)} arcanos oficiales en vivo` : `${fmt(allArcanes.length)} arcanos (respaldo)`}</b>
+          <small>${isLive ? `Public Export ES · ${timeTxt}` : 'Cargando catálogo oficial'}</small>
+        </div>
+      </div>
+      <button class="btn ghost prime-refresh-btn" id="btn-refresh-arcanes" ${loading ? 'disabled' : ''}>${loading ? '⏳ Cargando…' : '🔄 Actualizar'}</button>
+    `;
+  }
+
+  async function loadLiveArcanes(force = false) {
+    if (!force && liveArcanesCache) {
+      allArcanes = liveArcanesCache.arcanes;
+      liveMeta = liveArcanesCache.meta;
+      loading = false;
+      populateTypes();
+      draw();
+    } else {
+      loading = true;
+      renderSyncPanel();
+      try {
+        const r = await fetch('/api/arcanes' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+        if (r.ok) {
+          const j = await r.json();
+          if (j?.arcanes?.length) {
+            liveArcanesCache = j;
+            allArcanes = j.arcanes;
+            liveMeta = j.meta;
+            D.arcanes = j.arcanes;
+          }
+        }
+      } catch {}
+      loading = false;
+      if (root.isConnected) {
+        populateTypes();
+        draw();
+      }
+    }
+
+    // En paralelo sincronizar precios reales 48h de los arcanos top
+    if (force || !Object.keys(liveArcanesPrices).length) {
+      try {
+        const r2 = await fetch('/api/plat-live?group=arcanes' + (force ? '&refresh=1' : ''));
+        if (r2.ok) {
+          const j2 = await r2.json();
+          if (j2?.items) {
+            liveArcanesPrices = j2.items;
+            for (const [slug, st] of Object.entries(j2.items)) {
+              if (st.r0 != null) {
+                P.prices[slug] = { ...(P.prices[slug] || {}), s: st.r0, vol: Math.round(st.totalVol || 0), live: true, t: Date.now() };
+              }
+            }
+            if (root.isConnected) draw();
+          }
+        }
+      } catch {}
+    }
+  }
+
+  function arcaneNameEs(a) {
+    return a.es || t(a.name, a.name);
+  }
 
   function draw() {
+    renderSyncPanel();
     $('.status', root).innerHTML = priceStatus();
     const q = norm(S.q);
-    let list = D.arcanes.filter((a) => {
+    let list = allArcanes.filter((a) => {
       if (S.type !== 'all' && a.type !== S.type) return false;
+      if (S.rarity !== 'all' && a.rarity !== S.rarity) return false;
       if (!q) return true;
-      const esName = norm(t(a.name, a.name));
-      return esName.includes(q) || norm(a.name).includes(q);
+      const esName = norm(arcaneNameEs(a));
+      const eff = norm(a.effect || '');
+      return esName.includes(q) || norm(a.name).includes(q) || eff.includes(q);
     });
-    list.sort((a, b) => S.sort === 'name' ? t(a.name, a.name).localeCompare(t(b.name, b.name)) : (price(b.slug) ?? -1) - (price(a.slug) ?? -1));
-    $('.results', root).innerHTML = `<div class="grid cards">${list.slice(0, 90).map((a) => {
-      const nameEs = t(a.name, a.name);
-      return `<article class="card arcane">
-      <header>${img(slugImg(a.slug) || imgC(a.img), 'big-img', a.name)}<div><h3>${esc(nameEs)}</h3><div class="meta">${rar(a.rarity)}<span class="badge type">${esc(TYPE_ES[a.type] || a.type)}</span></div></div>
-      <div class="price-col"><small>Precio</small>${platBtn(a.slug, price(a.slug))}</div></header>
-      ${a.effect ? `<p class="effect">${esc(a.effect)}</p>` : ''}
-      <h4>Dónde conseguirlo</h4>
-      ${a.drops.length ? `<ul class="srcs">${a.drops.slice(0, 5).map((d) => `<li><span class="k">☠️</span><span class="w">${esc(translateLocation(d.l))}</span><span class="c">${chance(d.c)}</span></li>`).join('')}</ul>` : '<p class="muted small">Sin tabla de drop directa (se compra con Vosfor en Necralisk, sindicatos o eventos). Ver wiki.</p>'}
-    </article>`;
-    }).join('')}</div>`;
+    list.sort((a, b) => {
+      if (S.sort === 'name') return arcaneNameEs(a).localeCompare(arcaneNameEs(b), 'es');
+      const pa = liveArcanesPrices[a.slug]?.maxPrice ?? price(a.slug) ?? -1;
+      const pb = liveArcanesPrices[b.slug]?.maxPrice ?? price(b.slug) ?? -1;
+      return pb - pa || arcaneNameEs(a).localeCompare(arcaneNameEs(b), 'es');
+    });
+
+    $('.results', root).innerHTML = `
+      <div class="prime-summary-line"><span class="muted small">Mostrando <b>${Math.min(list.length, 180)}</b> de <b>${fmt(list.length)}</b> arcanos oficiales</span></div>
+      <div class="grid cards">${list.slice(0, 180).map((a) => {
+        const nameEs = arcaneNameEs(a);
+        const showEn = nameEs.toLowerCase() !== a.name.toLowerCase();
+        const lv = a.slug ? liveArcanesPrices[a.slug] : null;
+        const pVal = lv?.r0 ?? price(a.slug);
+        return `<article class="card arcane">
+          <header>
+            ${img(slugImg(a.slug) || imgC(a.img), 'big-img', a.name)}
+            <div>
+              <h3>${esc(nameEs)}</h3>
+              ${showEn ? `<small class="muted mod-en-sub">${esc(a.name)}</small>` : ''}
+              <div class="meta">
+                ${rar(a.rarity)}
+                <span class="badge type">${esc(TYPE_ES[a.type] || a.type)}</span>
+                ${lv?.maxPrice ? `<span class="badge gold">★ R${lv.maxRank}: ${fmt(lv.maxPrice)}p</span>` : ''}
+                ${lv?.totalVol ? `<span class="vol-pill ${lv.totalVol >= 60 ? 'hot' : ''}">🔥 ${fmt(Math.round(lv.totalVol))}/día</span>` : ''}
+              </div>
+            </div>
+            <div class="price-col">
+              <small>${lv?.r0 ? 'R0 (48h)' : 'Precio'}</small>
+              ${a.tradable === false ? '<span class="badge vault">No comerciable</span>' : platBtn(a.slug, pVal)}
+            </div>
+          </header>
+          ${a.effect ? `<p class="effect">${esc(a.effect)}</p>` : ''}
+          <h4>Dónde conseguirlo</h4>
+          ${(a.drops || []).length ? `<ul class="srcs">${a.drops.slice(0, 4).map((d) => `<li><span class="k">☠️</span><span class="w">${esc(translateLocation(d.l))}</span>${d.c != null ? `<span class="c">${chance(d.c)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Sin tabla de drop directa (se compra con Vosfor en Necralisk, sindicatos o eventos). Ver wiki.</p>'}
+        </article>`;
+      }).join('')}</div>`;
   }
+
+  populateTypes();
   root.addEventListener('input', debounce((e) => { const k = e.target.dataset.k; if (k) { S[k] = e.target.value; draw(); } }, 150));
+  root.addEventListener('change', (e) => { const k = e.target.dataset.k; if (k && e.target.tagName === 'SELECT') { S[k] = e.target.value; draw(); } });
+  root.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-refresh-arcanes')) loadLiveArcanes(true);
+  });
   draw();
+  loadLiveArcanes(false);
   return draw;
 }
 
-// ========================= MODS =========================
+// ========================= MODS (CATÁLOGO OFICIAL EN VIVO) =========================
+let liveModsCache = null;
+
+const MOD_TYPE_ES = {
+  'Warframe Mod': 'Warframe',
+  'Primary Mod': 'Primaria (Rifle/Arco)',
+  'Shotgun Mod': 'Escopeta',
+  'Secondary Mod': 'Secundaria',
+  'Melee Mod': 'Cuerpo a Cuerpo',
+  'Stance Mod': 'Postura Melee',
+  'Posture Mod': 'Postura Compañero',
+  'Companion Mod': 'Compañero / Centinela',
+  'Archwing Mod': 'Archwing',
+  'Arch-Gun Mod': 'Arch-Cañón',
+  'Arch-Melee Mod': 'Arch-Melee',
+  'Necramech Mod': 'Necramech',
+  'Parazon Mod': 'Parazon',
+  'Plexus Mod': 'Plexo / Railjack',
+  'Railjack Mod': 'Railjack',
+  'K-Drive Mod': 'K-Drive',
+  'Mod Set Mod': 'Set de Mods',
+  'Peculiar Mod': 'Peculiar',
+};
+
+const POLARITY_LABEL = {
+  madurai: 'Madurai (V)',
+  vazarin: 'Vazarin (D)',
+  naramon: 'Naramon (—)',
+  zenurik: 'Zenurik (=)',
+  unairu: 'Unairu (R)',
+  penjaga: 'Penjaga (Y)',
+  umbra: 'Umbral (U)',
+  aura: 'Aura',
+  universal: 'Universal',
+};
+
+const RARITY_ORDER = { Legendary: 4, Rare: 3, Uncommon: 2, Common: 1 };
+
 export function mods(root) {
-  const S = { q: '', rarity: 'all', type: 'all', view: 'grid' };
-  const types = [...new Set(D.mods.map((m) => m.type))].filter(Boolean).sort();
+  const S = { q: '', rarity: 'all', type: 'all', trade: 'all', sort: 'price', view: 'grid', limit: 60 };
+  let liveMeta = liveModsCache?.meta || null;
+  let allMods = liveModsCache?.mods || (D.mods || []);
+  let loading = !liveModsCache;
+
   root.innerHTML = `
-    <section class="page-head"><h1>🪙 Mejores mods para vender por platino</h1>
-      <p>Cartas de mods en <b>alta resolución HD</b> y en español (Sierra, Flujo Prime, Acondicionamiento de sobrecarga, etc.). Descubre cuáles se pagan más caro en warframe.market y dónde farmearlos.</p></section>
-    <div class="status"></div>
-    <div class="toolbar">
-      <div class="seg" id="modviewseg">
-        <button data-v="grid" class="on">🎴 Cuadrícula Grande</button>
-        <button data-v="table">📋 Tabla</button>
+    <section class="page-head prime-head-v2">
+      <div class="prime-head-top">
+        <div>
+          <h1>🪙 Catálogo Completo de Mods (Oficial en Vivo)</h1>
+          <p>Todos los mods oficiales de Warframe sincronizados en vivo desde el <b>Public Export oficial</b> (incluyendo <b>Fibra Umbral</b>, <b>Sacrificiales</b>, <b>Pies Firmes Prime</b>, Arconte, Galvanizados, Aumentos y Posturas) con imágenes HD, efectos a rango máximo y precios en vivo de <b>warframe.market</b>.</p>
+        </div>
+        <div class="prime-sync-panel" id="mods-sync-panel"></div>
       </div>
-      <select data-k="rarity"><option value="all">Toda rareza</option><option value="Rare">Raro</option><option value="Legendary">Legendario</option></select>
-      <select data-k="type"><option value="all">Todo tipo</option>${types.map((typeKey) => `<option value="${esc(typeKey)}">${esc(TYPE_ES[typeKey] || typeKey)}</option>`).join('')}</select>
-      <input type="search" data-k="q" placeholder="Buscar mod en español o inglés…">
-    </div><div class="results"></div>`;
+    </section>
+    <div class="status"></div>
+    <div class="prime-toolbar-v2">
+      <div class="prime-toolbar-row">
+        <div class="seg" id="modviewseg">
+          <button data-v="grid" class="on">🎴 Cuadrícula HD</button>
+          <button data-v="table">📋 Tabla</button>
+        </div>
+        <div class="seg" id="modtradeseg">
+          <button data-tr="all" class="on">Todos</button>
+          <button data-tr="tradable">💰 Comerciables</button>
+          <button data-tr="nontradable">🔒 Umbral / Misión / Login</button>
+        </div>
+      </div>
+      <div class="prime-toolbar-row">
+        <select data-k="rarity">
+          <option value="all">Toda rareza</option>
+          <option value="Legendary">⭐ Legendario (Prime / Umbral)</option>
+          <option value="Rare">🟡 Raro</option>
+          <option value="Uncommon">🔵 Poco común</option>
+          <option value="Common">🟤 Común</option>
+        </select>
+        <select data-k="type" id="mod-type-select">
+          <option value="all">Todo tipo</option>
+        </select>
+        <select data-k="sort">
+          <option value="price">💰 Mayor precio (warframe.market)</option>
+          <option value="rarity">⭐ Mayor rareza</option>
+          <option value="alpha">🔤 Alfabético (A–Z)</option>
+          <option value="rank">⚡ Mayor rango máximo</option>
+        </select>
+        <input type="search" data-k="q" placeholder="🔍 Buscar mod en español o inglés (ej. Fibra Umbral, Sierra, Rabia Ciega…)">
+      </div>
+    </div>
+    <div class="results"></div>`;
 
-  function draw() {
-    $('.status', root).innerHTML = priceStatus();
-    const q = norm(S.q);
-    
-    // Filtrar por rareza, tipo y término de búsqueda
-    let list = D.mods.filter((m) => {
-      if (S.rarity !== 'all' && m.rarity !== S.rarity) return false;
-      if (S.type !== 'all' && m.type !== S.type) return false;
-      if (!q) return true;
-      const mEs = norm(t(m.name, m.name));
-      return mEs.includes(q) || norm(m.name).includes(q);
-    });
+  function populateTypes() {
+    const sel = $('#mod-type-select', root);
+    if (!sel) return;
+    const prev = S.type;
+    const types = [...new Set(allMods.map((m) => m.type))].filter(Boolean).sort((a, b) =>
+      (MOD_TYPE_ES[a] || a).localeCompare(MOD_TYPE_ES[b] || b, 'es')
+    );
+    sel.innerHTML = `<option value="all">Todo tipo (${types.length})</option>` +
+      types.map((tk) => `<option value="${esc(tk)}" ${tk === prev ? 'selected' : ''}>${esc(MOD_TYPE_ES[tk] || TYPE_ES[tk] || tk)}</option>`).join('');
+  }
 
-    // Ordenar de mayor a menor precio; los que tienen precio van primero
-    list.sort((a, b) => (price(b.slug) || 0) - (price(a.slug) || 0));
+  function renderSyncPanel() {
+    const panel = $('#mods-sync-panel', root);
+    if (!panel) return;
+    let timeTxt = '';
+    if (liveMeta?.updatedAt) {
+      try {
+        timeTxt = new Intl.DateTimeFormat('es-CL', {
+          timeZone: 'America/Santiago',
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).format(new Date(liveMeta.updatedAt)) + ' hrs (CL)';
+      } catch {}
+    }
+    const isLive = !!liveMeta?.live;
+    panel.innerHTML = `
+      <div class="prime-sync-badge ${isLive ? 'is-live' : ''}">
+        <span class="${isLive ? 'live-pulse' : 'sync-dot-warn'}"></span>
+        <div>
+          <b>${loading ? 'Sincronizando mods oficiales…' : isLive ? `${fmt(allMods.length)} mods oficiales en vivo` : `${fmt(allMods.length)} mods (respaldo local)`}</b>
+          <small>${isLive ? `Public Export ES · ${timeTxt}` : 'Cargando catálogo completo oficial'}</small>
+        </div>
+      </div>
+      <button class="btn ghost prime-refresh-btn" id="btn-refresh-mods" ${loading ? 'disabled' : ''}>${loading ? '⏳ Cargando…' : '🔄 Actualizar'}</button>
+    `;
+  }
 
-    const res = $('.results', root);
-    if (!list.length) {
-      res.innerHTML = '<p class="muted center">No se encontraron mods que coincidan con la búsqueda.</p>';
+  async function loadLiveMods(force = false) {
+    if (!force && liveModsCache) {
+      allMods = liveModsCache.mods;
+      liveMeta = liveModsCache.meta;
+      loading = false;
+      populateTypes();
+      draw();
       return;
     }
-
-    if (S.view === 'grid') {
-      res.innerHTML = `<div class="grid mod-showcase-grid">${list.slice(0, 96).map((m, i) => {
-        const nameEs = t(m.name, m.name);
-        return `<article class="card mod-card-large ${(m.rarity || '').toLowerCase()}">
-          <div class="mod-poster-box">
-            ${img(slugImg(m.slug) || imgC(m.img), 'mod-full-img', m.name)}
-            <span class="mod-rank-badge">#${i + 1}</span>
-          </div>
-          <div class="mod-info">
-            <h3 title="${esc(nameEs)} (${esc(m.name)})">${esc(nameEs)}</h3>
-            <div class="meta">${rar(m.rarity)}<span class="badge type">${esc(TYPE_ES[m.type] || m.type || '')}</span></div>
-            <div class="price-row"><span class="price-label">Precio mínimo:</span> ${platBtn(m.slug, price(m.slug))}</div>
-            <div class="mod-drops">
-              <b>Dónde dropea:</b>
-              ${m.drops.length ? srcList(m.drops.slice(0, 2)) : '<p class="muted small">Jefe, evento, Baro Ki\'Teer o arbitrajes.</p>'}
-            </div>
-          </div>
-        </article>`;
-      }).join('')}</div>`;
-    } else {
-      res.innerHTML = `<table class="tbl big mod-table"><thead><tr><th>#</th><th>Mod HD</th><th>Nombre & Tipo</th><th>Precio</th><th>Dónde dropea</th></tr></thead><tbody>${list.slice(0, 120).map((m, i) => `<tr>
-        <td class="muted">${i + 1}</td>
-        <td class="mod-cell">${img(slugImg(m.slug) || imgC(m.img), 'mod-card-img', m.name)}</td>
-        <td><b>${esc(t(m.name, m.name))}</b><br>${rar(m.rarity)} <small class="muted">${esc(TYPE_ES[m.type] || m.type || '')}</small></td>
-        <td>${platBtn(m.slug, price(m.slug))}</td>
-        <td>${m.drops.length ? srcList(m.drops.slice(0, 3)) : '<small class="muted">Jefe, evento, Baro Ki\'Teer o arbitrajes.</small>'}</td></tr>`).join('')}</tbody></table>`;
+    loading = true;
+    renderSyncPanel();
+    try {
+      const r = await fetch('/api/mods' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      if (r.ok) {
+        const j = await r.json();
+        if (j && Array.isArray(j.mods) && j.mods.length) {
+          liveModsCache = j;
+          allMods = j.mods;
+          liveMeta = j.meta;
+          D.mods = j.mods;
+        }
+      }
+    } catch {}
+    loading = false;
+    if (root.isConnected) {
+      populateTypes();
+      draw();
     }
   }
 
-  root.addEventListener('input', debounce((e) => { const k = e.target.dataset.k; if (k) { S[k] = e.target.value; draw(); } }, 150));
+  function resolveModImageHtml(m, cls) {
+    const localOrMod = modImg(m.name);
+    const isLocalHd = localOrMod && localOrMod.startsWith('/img/');
+    const primary = isLocalHd ? localOrMod : (slugImg(m.slug) || imgC(m.img) || localOrMod);
+    const fallback = imgC(m.img);
+    if (!primary) return `<span class="${cls} noimg"></span>`;
+    const onErr = fallback && fallback !== primary
+      ? `this.onerror=function(){this.style.visibility='hidden'};this.src='${esc(fallback)}'`
+      : `this.style.visibility='hidden'`;
+    return `<img class="${cls}" src="${esc(primary)}" alt="${esc(m.es || m.name)}" loading="lazy" onerror="${onErr}">`;
+  }
+
+  function renderModDrops(m, maxItems = 2) {
+    if (m.acq) {
+      return `<p class="mod-acq-note">✨ ${esc(m.acq)}</p>`;
+    }
+    const drops = m.drops || [];
+    if (!drops.length) {
+      return `<p class="muted small">${m.tradable === false ? 'Recompensa de aventura, tributo diario o evento.' : 'Jefe, evento, Baro Ki’Teer, Sindicatos o Arbitrajes.'}</p>`;
+    }
+    // Soportar tanto drops en vivo { l, c } como formato legacy { w, t, c }
+    if (drops[0] && drops[0].l !== undefined) {
+      return `<ul class="srcs">${drops.slice(0, maxItems).map((d) =>
+        `<li><span class="k">🎯</span><span class="w">${esc(translateLocation(d.l))}</span>${d.c != null ? `<span class="c">${chance(d.c)}</span>` : ''}</li>`
+      ).join('')}</ul>`;
+    }
+    return srcList(drops.slice(0, maxItems));
+  }
+
+  function getModDisplayName(m) {
+    return m.es || t(m.name, m.name);
+  }
+
+  function draw() {
+    renderSyncPanel();
+    $('.status', root).innerHTML = priceStatus();
+    const q = norm(S.q);
+
+    let list = allMods.filter((m) => {
+      if (S.rarity !== 'all' && m.rarity !== S.rarity) return false;
+      if (S.type !== 'all' && m.type !== S.type) return false;
+      if (S.trade === 'tradable' && m.tradable === false) return false;
+      if (S.trade === 'nontradable' && m.tradable !== false) return false;
+      if (!q) return true;
+      const mEs = norm(getModDisplayName(m));
+      const mEn = norm(m.name);
+      const compat = norm(m.compat || '');
+      const statsTxt = m.stats ? norm(m.stats.join(' ')) : '';
+      return mEs.includes(q) || mEn.includes(q) || compat.includes(q) || statsTxt.includes(q);
+    });
+
+    list.sort((a, b) => {
+      if (S.sort === 'alpha') return getModDisplayName(a).localeCompare(getModDisplayName(b), 'es');
+      if (S.sort === 'rarity') {
+        const rd = (RARITY_ORDER[b.rarity] || 0) - (RARITY_ORDER[a.rarity] || 0);
+        return rd || ((price(b.slug) || 0) - (price(a.slug) || 0)) || getModDisplayName(a).localeCompare(getModDisplayName(b), 'es');
+      }
+      if (S.sort === 'rank') return (b.max || 0) - (a.max || 0) || ((price(b.slug) || 0) - (price(a.slug) || 0));
+      // Mayor precio primero; luego legendarios/raros alfabéticamente
+      const pa = a.tradable === false ? -1 : (price(a.slug) ?? 0);
+      const pb = b.tradable === false ? -1 : (price(b.slug) ?? 0);
+      if (pb !== pa) return pb - pa;
+      const rd = (RARITY_ORDER[b.rarity] || 0) - (RARITY_ORDER[a.rarity] || 0);
+      return rd || getModDisplayName(a).localeCompare(getModDisplayName(b), 'es');
+    });
+
+    const res = $('.results', root);
+    if (!list.length) {
+      res.innerHTML = '<div class="notice">No se encontraron mods que coincidan con la búsqueda o filtros seleccionados.</div>';
+      return;
+    }
+
+    const shown = list.slice(0, S.limit);
+    const hasMore = list.length > S.limit;
+    const summaryBar = `<div class="prime-summary-line"><span class="muted small">Mostrando <b>${shown.length}</b> de <b>${fmt(list.length)}</b> mods oficiales${q ? ` para “${esc(S.q)}”` : ''}</span></div>`;
+    const loadMoreBtn = hasMore
+      ? `<div class="mods-load-more-wrap"><button class="btn ghost" id="btn-mods-more">Mostrar más mods (+60 · quedan ${fmt(list.length - S.limit)})</button></div>`
+      : '';
+
+    if (S.view === 'grid') {
+      res.innerHTML = summaryBar + `<div class="grid mod-showcase-grid">${shown.map((m, i) => {
+        const nameEs = getModDisplayName(m);
+        const showEn = nameEs.toLowerCase() !== m.name.toLowerCase();
+        const isUmbral = /umbral|sacrificial/i.test(m.name) || m.polarity === 'umbra';
+        const drainTxt = m.drain != null ? `⚡ ${m.drain}${m.max ? `–${m.drain + m.max}` : ''} · R${m.max || 0}` : (m.max ? `R${m.max}` : '');
+        const polTxt = m.polarity ? (POLARITY_LABEL[m.polarity.toLowerCase()] || m.polarity) : '';
+        return `<article class="card mod-card-large ${(m.rarity || '').toLowerCase()} ${isUmbral ? 'is-umbral' : ''}">
+          <div class="mod-poster-box">
+            ${resolveModImageHtml(m, 'mod-full-img')}
+            <span class="mod-rank-badge">#${i + 1}</span>
+            ${m.tradable === false ? '<span class="mod-nontrade-flag">🔒 No comerciable</span>' : ''}
+          </div>
+          <div class="mod-info">
+            <h3 title="${esc(nameEs)} (${esc(m.name)})">${esc(nameEs)}</h3>
+            ${showEn ? `<small class="muted mod-en-sub">${esc(m.name)}</small>` : ''}
+            <div class="meta">
+              ${rar(m.rarity)}
+              <span class="badge type">${esc(MOD_TYPE_ES[m.type] || TYPE_ES[m.type] || m.type || '')}</span>
+              ${m.compat ? `<span class="badge">${esc(m.compat)}</span>` : ''}
+            </div>
+            ${(drainTxt || polTxt) ? `<div class="mod-tech-row">${drainTxt ? `<span>${esc(drainTxt)}</span>` : ''}${polTxt ? `<span>◈ ${esc(polTxt)}</span>` : ''}</div>` : ''}
+            ${m.stats?.length ? `<div class="mod-stats-box">${m.stats.map((st) => `<span>• ${esc(st)}</span>`).join('')}</div>` : ''}
+            <div class="price-row">
+              ${m.tradable === false
+                ? `<span class="badge vault">🔒 Solo obtención en juego</span>`
+                : `<span class="price-label">Mercado:</span> ${platBtn(m.slug, price(m.slug))}`
+              }
+              <a class="mod-wiki-mini" href="${esc(m.wiki || `https://wiki.warframe.com/w/${encodeURIComponent(m.name.replace(/ /g, '_'))}`)}" target="_blank" rel="noopener">Wiki ↗</a>
+            </div>
+            <div class="mod-drops">
+              <b>Cómo conseguirlo:</b>
+              ${renderModDrops(m, 2)}
+            </div>
+          </div>
+        </article>`;
+      }).join('')}</div>` + loadMoreBtn;
+    } else {
+      res.innerHTML = summaryBar + `<div class="prime-table-wrap"><table class="tbl big mod-table">
+        <thead><tr><th>#</th><th>Mod HD</th><th>Nombre & Efecto (Rango Máx.)</th><th>Tipo / Polaridad</th><th>Mercado</th><th>Cómo conseguirlo</th></tr></thead>
+        <tbody>${shown.map((m, i) => {
+          const nameEs = getModDisplayName(m);
+          const showEn = nameEs.toLowerCase() !== m.name.toLowerCase();
+          return `<tr>
+            <td class="muted">${i + 1}</td>
+            <td class="mod-cell">${resolveModImageHtml(m, 'mod-card-img')}</td>
+            <td>
+              <b>${esc(nameEs)}</b>${showEn ? ` <small class="muted">(${esc(m.name)})</small>` : ''}<br>
+              ${rar(m.rarity)} ${m.max ? `<span class="badge">R${m.max}</span>` : ''}
+              ${m.stats?.length ? `<div class="small muted" style="margin-top:4px;">${esc(m.stats.join(' · '))}</div>` : ''}
+            </td>
+            <td>
+              <span class="badge type">${esc(MOD_TYPE_ES[m.type] || TYPE_ES[m.type] || m.type || '')}</span>
+              ${m.compat ? `<br><small class="muted">${esc(m.compat)}</small>` : ''}
+              ${m.polarity ? `<br><small class="muted">◈ ${esc(POLARITY_LABEL[m.polarity.toLowerCase()] || m.polarity)}</small>` : ''}
+            </td>
+            <td>${m.tradable === false ? '<span class="badge vault">🔒 No comerciable</span>' : platBtn(m.slug, price(m.slug))}</td>
+            <td>${renderModDrops(m, 2)}</td>
+          </tr>`;
+        }).join('')}</tbody></table></div>` + loadMoreBtn;
+    }
+  }
+
+  populateTypes();
+
+  root.addEventListener('input', debounce((e) => {
+    const k = e.target.dataset.k;
+    if (k) { S[k] = e.target.value; S.limit = 60; draw(); }
+  }, 150));
+
+  root.addEventListener('change', (e) => {
+    const k = e.target.dataset.k;
+    if (k && e.target.tagName === 'SELECT') { S[k] = e.target.value; S.limit = 60; draw(); }
+  });
+
   root.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-refresh-mods')) {
+      loadLiveMods(true);
+      return;
+    }
+    if (e.target.closest('#btn-mods-more')) {
+      S.limit += 60;
+      draw();
+      return;
+    }
     const b = e.target.closest('#modviewseg button');
     if (b) {
       S.view = b.dataset.v;
       $$('#modviewseg button', root).forEach((x) => x.classList.toggle('on', x === b));
       draw();
+      return;
+    }
+    const tr = e.target.closest('#modtradeseg button');
+    if (tr) {
+      S.trade = tr.dataset.tr;
+      S.limit = 60;
+      $$('#modtradeseg button', root).forEach((x) => x.classList.toggle('on', x === tr));
+      draw();
     }
   });
+
   draw();
+  loadLiveMods(false);
   return draw;
 }
 
@@ -635,17 +1040,51 @@ export function home(root) {
     });
   }, 1000);
 
+  let homeLivePrices = {};
+  let homeLiveSynced = false;
+
+  // Sincronizar precios reales 48h para las tiras de Arcanos y Mods del Inicio
+  Promise.all(['arcanes', 'corrupt', 'primed'].map((g) =>
+    fetch(`/api/plat-live?group=${g}`).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+  )).then((results) => {
+    let any = false;
+    for (const res of results) {
+      if (!res?.items) continue;
+      for (const [slug, st] of Object.entries(res.items)) {
+        homeLivePrices[slug] = st;
+        if (st.r0 != null) {
+          P.prices[slug] = { ...(P.prices[slug] || {}), s: st.r0, vol: Math.round(st.totalVol || 0), live: true, t: Date.now() };
+          any = true;
+        }
+      }
+    }
+    homeLiveSynced = any;
+    if (any && root.isConnected) draw();
+  }).catch(() => {});
+
   function draw() {
     $('.status', root).innerHTML = priceStatus();
     const topSets = D.primes.filter((s) => s.slug && price(s.slug) != null).sort((a, b) => price(b.slug) - price(a.slug)).slice(0, 8);
-    const topArc = D.arcanes.filter((a) => a.slug && price(a.slug) != null).sort((a, b) => price(b.slug) - price(a.slug)).slice(0, 8);
-    const topMods = D.mods.filter((m) => price(m.slug) != null).sort((a, b) => price(b.slug) - price(a.slug)).slice(0, 8);
-    const strip = (title, link, items) => `<section class="strip"><div class="strip-h"><h2>${title}</h2><a href="${link}">Ver todo →</a></div><div class="mini-grid">${items.join('') || '<p class="muted">Cargando precios…</p>'}</div></section>`;
-    const mini = (src, name, slug) => `<div class="mini-card">${img(src, 'mi', name)}<b>${esc(t(name, name))}</b>${platBtn(slug, price(slug))}</div>`;
+    const topArc = D.arcanes
+      .filter((a) => a.slug && (homeLivePrices[a.slug]?.maxPrice || price(a.slug) != null))
+      .sort((a, b) => (homeLivePrices[b.slug]?.maxPrice ?? price(b.slug) ?? 0) - (homeLivePrices[a.slug]?.maxPrice ?? price(a.slug) ?? 0))
+      .slice(0, 8);
+    const topMods = D.mods
+      .filter((m) => m.slug && m.tradable !== false && (homeLivePrices[m.slug]?.maxPrice || price(m.slug) != null))
+      .sort((a, b) => (homeLivePrices[b.slug]?.maxPrice ?? price(b.slug) ?? 0) - (homeLivePrices[a.slug]?.maxPrice ?? price(a.slug) ?? 0))
+      .slice(0, 8);
+
+    const liveTag = (isLive) => isLive ? ' <span class="mini-live-tag">EN VIVO</span>' : '';
+    const strip = (title, link, items, isLive = false) => `<section class="strip"><div class="strip-h"><h2>${title}${liveTag(isLive)}</h2><a href="${link}">Ver todo →</a></div><div class="mini-grid">${items.join('') || '<p class="muted">Cargando precios…</p>'}</div></section>`;
+    const mini = (src, name, slug) => {
+      const lv = homeLivePrices[slug];
+      const sub = lv?.maxPrice ? `<small class="muted" style="font-size:.68rem;">R${lv.maxRank}: ${fmt(lv.maxPrice)}p</small>` : '';
+      return `<div class="mini-card">${img(src, 'mi', name)}<b>${esc(t(name, name))}</b>${platBtn(slug, price(slug))}${sub}</div>`;
+    };
     $('.results', root).innerHTML =
-      strip('💎 Sets Prime más caros', '#/primes', topSets.map((s) => mini(setImg(s), s.set, s.slug))) +
-      strip('🔮 Arcanos más cotizados', '#/arcanes', topArc.map((a) => mini(slugImg(a.slug) || imgC(a.img), a.name, a.slug))) +
-      strip('🪙 Mods más caros', '#/mods', topMods.map((m) => mini(slugImg(m.slug) || imgC(m.img), m.name, m.slug)));
+      strip('💎 Sets Prime más caros', '#/primes', topSets.map((s) => mini(setImg(s), s.set, s.slug)), !!P.meta?.live) +
+      strip('🔮 Arcanos más cotizados', '#/arcanes', topArc.map((a) => mini(slugImg(a.slug) || imgC(a.img), a.es || a.name, a.slug)), homeLiveSynced) +
+      strip('🪙 Mods más caros', '#/mods', topMods.map((m) => mini(slugImg(m.slug) || imgC(m.img), m.es || m.name, m.slug)), homeLiveSynced);
   }
   draw();
   return draw;

@@ -6,6 +6,9 @@ import path from 'node:path';
 import { pricesSeed } from './api/prices_seed.js';
 import { getOfficialTiersPayload } from './api/tiers.js';
 import { getPlatLiveGroup } from './api/plat-live.js';
+import { getLiveModsPayload } from './api/mods.js';
+import { getLiveArcanesPayload } from './api/arcanes.js';
+import { getLiveWarframesPayload } from './api/warframes.js';
 
 const ROOT = import.meta.dirname || process.cwd();
 const PUB = fs.existsSync(path.join(ROOT, 'public', 'index.html')) ? path.join(ROOT, 'public') : ROOT;
@@ -261,6 +264,18 @@ export default async function handler(req, res) {
       const group = url.searchParams.get('group') || 'corrupt';
       const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
       return send(res, 200, await getPlatLiveGroup(group, force), undefined, { 'Cache-Control': 'no-cache' });
+    }
+    if (url.pathname.includes('/mods')) {
+      const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+      return send(res, 200, await getLiveModsPayload(force), undefined, { 'Cache-Control': 'no-cache' });
+    }
+    if (url.pathname.includes('/arcanes')) {
+      const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+      return send(res, 200, await getLiveArcanesPayload(force), undefined, { 'Cache-Control': 'no-cache' });
+    }
+    if (url.pathname.includes('/warframes')) {
+      const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+      return send(res, 200, await getLiveWarframesPayload(force), undefined, { 'Cache-Control': 'no-cache' });
     }
     if (url.pathname.includes('/worldstate')) return send(res, 200, await worldState(), undefined, { 'Cache-Control': 'no-cache' });
     let m;

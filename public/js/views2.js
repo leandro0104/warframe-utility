@@ -4,7 +4,7 @@ import { TIERS, TIER_COLORS } from './tiers.js';
 import { FRAME_BUILDS, WEAPON_BUILDS } from './builds.js?v=26.3';
 import { DARK_SECTOR_SURVIVALS, RESOURCE_GUIDE } from './darksector.js';
 import { PLAT_CATEGORIES, PLAT_ROUTES, EXTRA_MODS_LIVE, SPECIAL_PLAT_ITEMS, PRIME_JUNK_RATES, PLAT_TIPS } from './platData.js?v=26.7';
-import { renderRivenStrategyView } from './rivenStrategy.js?v=26.3';
+import { renderRivenStrategyView } from './rivenStrategy.js?v=26.9';
 import { TYPE_ES, translateNode } from './lang.js';
 import { fetchWorldState, formatCountdown } from './viewStatus.js?v=26.4';
 
@@ -1061,50 +1061,165 @@ const FALLBACK = {
   Vauban: 'Comprado con Créditos de Onda Nocturna (Nightwave).',
 };
 
+let liveFramesCache = null;
+
 export function warframes(root) {
   const S = { q: '', kind: 'all' };
-  root.innerHTML = `<section class="page-head"><h1>🛡️ Cómo conseguir cada Warframe</h1><p>Nombres en español, lugares de drop de neurópticas, chasis, sistemas y probabilidades oficiales. En los Warframes Prime se detallan las reliquias necesarias.</p></section>
-    <div class="toolbar"><select data-k="kind"><option value="all">Todos (Base y Prime)</option><option value="base">Solo Base</option><option value="prime">Solo Prime</option></select>
-    <input type="search" placeholder="Buscar Warframe en español o inglés…" data-k="q"></div><div class="results"></div>`;
+  let framesList = liveFramesCache?.frames || (D.frames || []);
+  let liveMeta = liveFramesCache?.meta || null;
+  let loading = !liveFramesCache;
+
+  root.innerHTML = `
+    <section class="page-head prime-head-v2">
+      <div class="prime-head-top">
+        <div>
+          <h1>🛡️ Cómo conseguir cada Warframe (Oficial en Vivo)</h1>
+          <p>Catálogo completo sincronizado automáticamente desde el <b>Public Export oficial de Warframe</b> (incluye automáticamente cada Warframe y Prime nuevo) con estadísticas, habilidades, estado <b>Vaulted</b>, reliquias y drops.</p>
+        </div>
+        <div class="prime-sync-panel" id="frames-sync-panel"></div>
+      </div>
+    </section>
+    <div class="toolbar">
+      <select data-k="kind">
+        <option value="all">Todos (Base y Prime)</option>
+        <option value="base">Solo Base</option>
+        <option value="prime">Solo Prime</option>
+        <option value="available_prime">Prime Disponibles (No Vaulted)</option>
+        <option value="vaulted">Solo Prime Vaulted 🔒</option>
+      </select>
+      <input type="search" placeholder="🔍 Buscar Warframe en español o inglés…" data-k="q">
+    </div>
+    <div class="results"></div>`;
+
+  function renderSyncPanel() {
+    const panel = $('#frames-sync-panel', root);
+    if (!panel) return;
+    let timeTxt = '';
+    if (liveMeta?.updatedAt) {
+      try {
+        timeTxt = new Intl.DateTimeFormat('es-CL', {
+          timeZone: 'America/Santiago',
+          hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+        }).format(new Date(liveMeta.updatedAt)) + ' hrs (CL)';
+      } catch {}
+    }
+    const isLive = !!liveMeta?.live;
+    panel.innerHTML = `
+      <div class="prime-sync-badge ${isLive ? 'is-live' : ''}">
+        <span class="${isLive ? 'live-pulse' : 'sync-dot-warn'}"></span>
+        <div>
+          <b>${loading ? 'Sincronizando Warframes oficiales…' : isLive ? `${fmt(framesList.length)} Warframes oficiales en vivo` : `${fmt(framesList.length)} Warframes (respaldo)`}</b>
+          <small>${isLive ? `Public Export ES · ${timeTxt}` : 'Cargando catálogo oficial'}</small>
+        </div>
+      </div>
+      <button class="btn ghost prime-refresh-btn" id="btn-refresh-frames" ${loading ? 'disabled' : ''}>${loading ? '⏳ Cargando…' : '🔄 Actualizar'}</button>
+    `;
+  }
+
+  async function loadLiveFrames(force = false) {
+    if (!force && liveFramesCache) {
+      framesList = liveFramesCache.frames;
+      liveMeta = liveFramesCache.meta;
+      loading = false;
+      draw();
+      return;
+    }
+    loading = true;
+    renderSyncPanel();
+    try {
+      const r = await fetch('/api/warframes' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      if (r.ok) {
+        const j = await r.json();
+        if (j?.frames?.length) {
+          // Conservar reliquias/fuentes detalladas de D.frames cuando existan y fusionar con los Warframes nuevos en vivo
+          const staticByName = new Map((D.frames || []).map((f) => [f.name.toLowerCase(), f]));
+          const merged = j.frames.map((lf) => {
+            const st = staticByName.get(lf.name.toLowerCase());
+            return {
+              ...lf,
+              parts: (st?.parts?.length ? st.parts : lf.parts) || [],
+            };
+          });
+          liveFramesCache = { meta: j.meta, frames: merged };
+          framesList = merged;
+          liveMeta = j.meta;
+          D.frames = merged;
+        }
+      }
+    } catch {}
+    loading = false;
+    if (root.isConnected) draw();
+  }
 
   function draw() {
+    renderSyncPanel();
     const q = norm(S.q);
-    const list = D.frames.filter((f) => {
-      if (S.kind !== 'all' && (S.kind === 'prime') !== f.prime) return false;
+    const list = framesList.filter((f) => {
+      if (S.kind === 'base' && f.prime) return false;
+      if (S.kind === 'prime' && !f.prime) return false;
+      if (S.kind === 'available_prime' && (!f.prime || f.vaulted)) return false;
+      if (S.kind === 'vaulted' && !f.vaulted) return false;
       if (!q) return true;
-      const fEs = norm(t(f.name, f.name));
+      const fEs = norm(f.es || t(f.name, f.name));
       return fEs.includes(q) || norm(f.name).includes(q);
     });
 
-    $('.results', root).innerHTML = `<div class="grid tiles small">${list.map((f) => {
-      const fNameEs = t(f.name, f.name);
-      return `<button class="tile frame" data-f="${esc(f.name)}">${img(imgC(f.img), 'fi', f.name)}<b>${esc(fNameEs)}</b>${f.prime ? `<span class="badge ${f.vaulted ? 'vault' : 'ok'}">${f.vaulted ? 'Vaulted' : 'Prime'}</span>` : ''}</button>`;
-    }).join('')}</div>`;
+    $('.results', root).innerHTML = `
+      <div class="prime-summary-line"><span class="muted small">Mostrando <b>${list.length}</b> de <b>${framesList.length}</b> Warframes oficiales</span></div>
+      <div class="grid tiles small">${list.map((f) => {
+        const fNameEs = f.es || t(f.name, f.name);
+        return `<button class="tile frame" data-f="${esc(f.name)}">${img(imgC(f.img), 'fi', f.name)}<b>${esc(fNameEs)}</b>${f.prime ? `<span class="badge ${f.vaulted ? 'vault' : 'ok'}">${f.vaulted ? '🔒 Vaulted' : 'Prime'}</span>` : ''}</button>`;
+      }).join('')}</div>`;
   }
 
   root.addEventListener('input', debounce((e) => { if (e.target.dataset.k) { S[e.target.dataset.k] = e.target.value; draw(); } }, 150));
+  root.addEventListener('change', (e) => { if (e.target.dataset.k && e.target.tagName === 'SELECT') { S[e.target.dataset.k] = e.target.value; draw(); } });
   root.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-refresh-frames')) {
+      loadLiveFrames(true);
+      return;
+    }
     const targetElement = e.target.closest('[data-f]');
-    if (targetElement) showFrame(D.frames.find((f) => f.name === targetElement.dataset.f));
+    if (targetElement) showFrame(framesList.find((f) => f.name === targetElement.dataset.f));
   });
   draw();
+  loadLiveFrames(false);
 }
 
 function showFrame(f) {
+  if (!f) return;
   const c = D.cat[f.name] || {};
-  const frameNameEs = t(f.name, f.name);
-  const parts = f.parts.length
-    ? f.parts.map((p) => `<div class="partbox"><h4>${esc(t(p.name, p.name))} ${p.vaulted ? '<span class="badge vault">Vaulted</span>' : ''}</h4>
-        ${p.src ? srcList(p.src) : `<div class="chips">${p.relics.map((r) => `<button class="chip relic ${r.rar?.toLowerCase()}" data-act="relic" data-relic="${esc(r.id)}">${esc(r.id)}<small>${chance(r.ch)}</small></button>`).join('')}</div>`}</div>`).join('')
+  const frameNameEs = f.es || t(f.name, f.name);
+  const hp = f.hp ?? c.hp;
+  const sh = f.sh ?? c.sh;
+  const ar = f.ar ?? c.ar;
+  const en = f.en ?? c.en;
+  const desc = f.desc || c.desc || '';
+  const abilities = f.abilities || c.abilities || [];
+
+  const renderPartSources = (p) => {
+    if (p.src?.length) return srcList(p.src);
+    if (p.relics?.length) {
+      return `<div class="chips">${p.relics.map((r) => `<button class="chip relic ${r.rar?.toLowerCase()}" data-act="relic" data-relic="${esc(r.id)}">${esc(r.id)}<small>${chance(r.ch)}</small></button>`).join('')}</div>`;
+    }
+    if (p.drops?.length) {
+      return `<ul class="srcs">${p.drops.slice(0, 5).map((d) => `<li><span class="k">🎯</span><span class="w">${esc(d.l)}</span>${d.c != null ? `<span class="c">${chance(d.c)}</span>` : ''}</li>`).join('')}</ul>`;
+    }
+    return '<p class="muted small">Consulta la wiki oficial o el mercado del juego para este componente.</p>';
+  };
+
+  const parts = (f.parts || []).length
+    ? f.parts.map((p) => `<div class="partbox"><h4>${esc(t(p.name, p.name))} ${p.vaulted ? '<span class="badge vault">Vaulted</span>' : ''}</h4>${renderPartSources(p)}</div>`).join('')
     : `<p class="muted">${esc(FALLBACK[f.name] || 'No figura en las tablas directas de misión (Mercado, Dojo, aventura o evento especial). Consulta la wiki para el método exacto.')}</p>`;
   const prim = f.prime ? D.primes.find((s) => s.set === f.name) : null;
 
   openModal(`<div class="m-head">${img(imgC(f.img), 'm-img', f.name)}<div><h2>${esc(frameNameEs)}</h2>
-    <p class="muted">${esc(c.desc || '')}</p>
-    <p class="statrow"><span>❤️ ${c.hp ?? '—'}</span><span>🛡️ ${c.sh ?? '—'}</span><span>🪖 ${c.ar ?? '—'}</span><span>⚡ ${c.en ?? '—'}</span>${f.price ? `<span>🏭 ${fmt(f.price)} créditos</span>` : ''}</p></div></div>
-    ${prim?.slug ? `<p>Valor del set Prime en mercado: ${platBtn(prim.slug, price(prim.slug))}</p>` : ''}
+    <p class="muted">${esc(desc)}</p>
+    <p class="statrow"><span>❤️ ${hp ?? '—'}</span><span>🛡️ ${sh ?? '—'}</span><span>🪖 ${ar ?? '—'}</span><span>⚡ ${en ?? '—'}</span>${f.price ? `<span>🏭 ${fmt(f.price)} créditos</span>` : ''}</p></div></div>
+    ${prim?.slug ? `<p>Valor del set Prime en mercado (en vivo): ${platBtn(prim.slug, price(prim.slug))}</p>` : ''}
+    ${f.passive ? `<p class="small muted"><b>Pasiva:</b> ${esc(f.passive)}</p>` : ''}
     <h3>Componentes y planos</h3>${parts}
-    ${c.abilities?.length ? `<h3>Habilidades</h3><ul class="abil">${c.abilities.map((a) => `<li><b>${esc(a.n)}</b><br><small class="muted">${esc((a.d || '').slice(0, 160))}</small></li>`).join('')}</ul>` : ''}
+    ${abilities.length ? `<h3>Habilidades</h3><ul class="abil">${abilities.map((a) => `<li><b>${esc(a.n)}</b><br><small class="muted">${esc((a.d || '').slice(0, 180))}</small></li>`).join('')}</ul>` : ''}
     <p><a class="btn" target="_blank" rel="noopener" href="${esc(f.wiki || wikiLink(f.name))}">Wiki oficial ↗</a> <a class="btn ghost" target="_blank" rel="noopener" href="${overframeSearch(f.name)}">Builds ↗</a></p>`, 'wide');
 }
 

@@ -284,6 +284,49 @@ export function estimateRivenMarketPrices(weapon) {
 // ============================================================================
 // 6. RENDERIZADOR COMPLETO DE LA VISTA DE ESTRATEGIA DE AGRIETADOS
 // ============================================================================
+let deWeeklyRivenMap = null;
+let deWeeklyRivenPromise = null;
+
+function normRivenWeaponKey(name = '') {
+  return String(name)
+    .toLowerCase()
+    .replace(/^(mk1|kuva|tenet|coda|prisma|sancti|rakta|secura|synoid|telos|vaykor|mara|dex|carmine)\s+/g, '')
+    .replace(/\s+(prime|wraith|vandal|umbra)$/g, '')
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+async function fetchDeWeeklyRivensMap() {
+  if (deWeeklyRivenMap) return deWeeklyRivenMap;
+  if (!deWeeklyRivenPromise) {
+    deWeeklyRivenPromise = fetch('/api/tiers')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const map = new Map();
+        if (j?.categories) {
+          const all = [
+            ...(j.categories.primary || []),
+            ...(j.categories.secondary || []),
+            ...(j.categories.melee || []),
+          ];
+          for (const it of all) {
+            if (!it.rivenPop && !it.rivenAvg) continue;
+            const k = normRivenWeaponKey(it.name);
+            const prev = map.get(k);
+            if (!prev || (it.rivenPop || 0) > (prev.rivenPop || 0)) {
+              map.set(k, { pop: it.rivenPop || 0, avg: it.rivenAvg || 0, med: it.rivenMed || 0 });
+            }
+          }
+        }
+        deWeeklyRivenMap = map;
+        return map;
+      })
+      .catch(() => new Map());
+  }
+  return deWeeklyRivenPromise;
+}
+
 export function renderRivenStrategyView(root, initialSlug = 'torid') {
   const weapons = D.rivens?.weapons || [];
   let currentWeapon = weapons.find(w => w.slug === initialSlug) || weapons[0] || {
@@ -365,6 +408,7 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
                 <span class="badge type">${esc(w.rt.toUpperCase())}</span>
                 <span class="badge">Maestría ${w.mr}</span>
                 <span class="badge ok" title="Multiplicador base de stats del Riven">Disposición: ${w.dis.toFixed(2)} / 5.0 (${disStars})</span>
+                <span class="badge gold" id="riven-de-weekly-badge" style="display:none;"></span>
               </div>
             </div>
           </div>
@@ -398,6 +442,18 @@ export function renderRivenStrategyView(root, initialSlug = 'torid') {
 
     renderTabContent();
     attachGlobalEvents();
+
+    // Cargar estadística semanal oficial de Digital Extremes (weeklyRivensPC.json) para el arma seleccionada
+    fetchDeWeeklyRivensMap().then((map) => {
+      const badge = $('#riven-de-weekly-badge', root);
+      if (!badge || !map) return;
+      const hit = map.get(normRivenWeaponKey(w.n));
+      if (hit && (hit.avg || hit.pop)) {
+        badge.style.display = 'inline-flex';
+        badge.title = 'Promedio oficial de intercambios reales de PC de la última semana (Digital Extremes weeklyRivensPC.json)';
+        badge.textContent = `🟢 Oficial DE semana: ~${hit.avg}p (med ${hit.med}p) · 🔥 Pop ${hit.pop}`;
+      }
+    });
   }
 
   function renderTabContent() {
