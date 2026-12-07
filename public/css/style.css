@@ -7210,3 +7210,34 @@ button.btn-riven-lock.locked {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ==================== ARCANOS: GUÍA CLARA DE OBTENCIÓN ==================== */
+.arcane-how-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, .14);
+}
+
+.arcane-how-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arcane-how-head h4 {
+  margin: 0;
+}
+
+.arcane-how-text {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(56, 189, 248, .09);
+  border: 1px solid rgba(56, 189, 248, .28);
+  color: #e0f2fe;
+  font-size: .83rem;
+  line-height: 1.45;
+}

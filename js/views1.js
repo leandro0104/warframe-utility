@@ -322,8 +322,22 @@ export function primes(root) {
 let liveArcanesCache = null;
 let liveArcanesPrices = {};
 
+const ARCANE_SOURCES = [
+  { key: 'all', label: '🌐 Todas las fuentes' },
+  { key: 'eidolon', label: '🌙 Eidolons (Cetus)' },
+  { key: 'steelpath', label: '⚔️ Acólitos (Camino de Acero)' },
+  { key: 'zariman', label: '🚀 Zariman (Cavalero)' },
+  { key: 'sanctum', label: '👁️ Sanctum Anatomica' },
+  { key: 'hollvania', label: '📼 1999 (Höllvania)' },
+  { key: 'duviri', label: '🐉 Duviri (Circuito / Cripta)' },
+  { key: 'railjack', label: '🛸 Railjack (Próxima)' },
+  { key: 'syndicate', label: '🏛️ Sindicatos (Cetus / Fortuna)' },
+  { key: 'special', label: '✨ Misiones Especiales (Ascensión / Lua / Tyana…)' },
+  { key: 'event', label: '☣️ Eventos' },
+];
+
 export function arcanes(root) {
-  const S = { q: '', type: 'all', rarity: 'all', sort: 'price', limit: 48 };
+  const S = { q: '', type: 'all', rarity: 'all', source: 'all', sort: 'price', limit: 48 };
   let allArcanes = liveArcanesCache?.arcanes || (D.arcanes || []);
   let liveMeta = liveArcanesCache?.meta || null;
   let loading = !liveArcanesCache;
@@ -333,13 +347,16 @@ export function arcanes(root) {
       <div class="prime-head-top">
         <div>
           <h1>🔮 Arcanos (Oficial en Vivo)</h1>
-          <p>Catálogo oficial sincronizado automáticamente desde el <b>Public Export de Warframe</b> con nombres en español, efectos a Rango Máximo, drops oficiales y precios en vivo de <b>warframe.market</b>.</p>
+          <p>Catálogo oficial sincronizado desde el <b>Public Export de Warframe</b> con nombres y efectos a Rango Máximo <b>100% en español</b>, guía clara de cómo y dónde conseguir cada uno, drops oficiales y precios en vivo de <b>warframe.market</b>.</p>
         </div>
         <div class="prime-sync-panel" id="arcanes-sync-panel"></div>
       </div>
     </section>
     <div class="status"></div>
     <div class="toolbar">
+      <select data-k="source">
+        ${ARCANE_SOURCES.map((src) => `<option value="${src.key}">${src.label}</option>`).join('')}
+      </select>
       <select data-k="type" id="arcane-type-select"><option value="all">Todos los tipos</option></select>
       <select data-k="rarity">
         <option value="all">Toda rareza</option>
@@ -352,7 +369,7 @@ export function arcanes(root) {
         <option value="price">💰 Mayor precio</option>
         <option value="name">🔤 Alfabético (A–Z)</option>
       </select>
-      <input type="search" data-k="q" placeholder="🔍 Buscar arcano en español o inglés (ej. Energizar, Influencia, Muda…)">
+      <input type="search" data-k="q" placeholder="🔍 Buscar por nombre, efecto o lugar (ej. Escultor, Railjack, Cavalero, Duviri…)">
     </div>
     <div class="results"></div>`;
 
@@ -448,12 +465,15 @@ export function arcanes(root) {
     $('.status', root).innerHTML = priceStatus();
     const q = norm(S.q);
     let list = allArcanes.filter((a) => {
+      if (S.source !== 'all' && a.sourceKey !== S.source) return false;
       if (S.type !== 'all' && a.type !== S.type) return false;
       if (S.rarity !== 'all' && a.rarity !== S.rarity) return false;
       if (!q) return true;
       const esName = norm(arcaneNameEs(a));
       const eff = norm(a.effect || '');
-      return esName.includes(q) || norm(a.name).includes(q) || eff.includes(q);
+      const how = norm(a.how || '');
+      const src = norm(a.sourceLabel || '');
+      return esName.includes(q) || norm(a.name).includes(q) || eff.includes(q) || how.includes(q) || src.includes(q);
     });
     list.sort((a, b) => {
       if (S.sort === 'name') return arcaneNameEs(a).localeCompare(arcaneNameEs(b), 'es');
@@ -474,6 +494,7 @@ export function arcanes(root) {
         const showEn = nameEs.toLowerCase() !== a.name.toLowerCase();
         const lv = a.slug ? liveArcanesPrices[a.slug] : null;
         const pVal = lv?.r0 ?? price(a.slug);
+        const wikiHref = a.wiki || `https://wiki.warframe.com/w/${encodeURIComponent(a.name.replace(/ /g, '_'))}`;
         return `<article class="card arcane">
           <header>
             ${img(slugImg(a.slug) || imgC(a.img), 'big-img', a.name)}
@@ -483,8 +504,10 @@ export function arcanes(root) {
               <div class="meta">
                 ${rar(a.rarity)}
                 <span class="badge type">${esc(TYPE_ES[a.type] || a.type)}</span>
+                ${a.sourceLabel ? `<span class="badge ok">${esc(a.sourceLabel)}</span>` : ''}
                 ${lv?.maxPrice ? `<span class="badge gold">★ R${lv.maxRank}: ${fmt(lv.maxPrice)}p</span>` : ''}
                 ${lv?.totalVol ? `<span class="vol-pill ${lv.totalVol >= 60 ? 'hot' : ''}">🔥 ${fmt(Math.round(lv.totalVol))}/día</span>` : ''}
+                ${a.vosfor ? `<span class="badge" title="Valor al disolver con Loid en Sanctum Anatomica">💠 ${a.vosfor} Vosfor</span>` : ''}
               </div>
             </div>
             <div class="price-col">
@@ -493,8 +516,17 @@ export function arcanes(root) {
             </div>
           </header>
           ${a.effect ? `<p class="effect">${esc(a.effect)}</p>` : ''}
-          <h4>Dónde conseguirlo</h4>
-          ${(a.drops || []).length ? `<ul class="srcs">${a.drops.slice(0, 4).map((d) => `<li><span class="k">☠️</span><span class="w">${esc(translateLocation(d.l))}</span>${d.c != null ? `<span class="c">${chance(d.c)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Sin tabla de drop directa (se compra con Vosfor en Necralisk, sindicatos o eventos). Ver wiki.</p>'}
+          <div class="arcane-how-box">
+            <div class="arcane-how-head">
+              <h4>📍 Cómo y dónde conseguirlo</h4>
+              <a class="mod-wiki-mini" target="_blank" rel="noopener" href="${esc(wikiHref)}">Wiki Oficial ↗</a>
+            </div>
+            ${a.how ? `<p class="arcane-how-text">${esc(a.how)}</p>` : ''}
+            ${(a.drops || []).length ? `<ul class="srcs">${a.drops.slice(0, 5).map((d) => {
+              const label = d.raw ? d.l : translateLocation(d.l);
+              return `<li><span class="k">🎯</span><span class="w">${esc(label)}</span>${d.c != null ? `<span class="c">${chance(d.c)}</span>` : ''}</li>`;
+            }).join('')}</ul>` : (!a.how ? '<p class="muted small">Sin tabla de drop directa (disponible en sindicatos, eventos o Disolución con Vosfor en Sanctum Anatomica).</p>' : '')}
+          </div>
         </article>`;
       }).join('')}</div>${moreArcsBtn}`;
   }
