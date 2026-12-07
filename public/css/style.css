@@ -7063,3 +7063,64 @@ button.btn-riven-lock.locked {
 .plat-item-img {
   filter: none;
 }
+
+/* ==================== FARMEO OFICIAL EN VIVO (RECURSOS) ==================== */
+.farm-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.farm-search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.farm-search-row input[type=search] {
+  flex: 1;
+  min-width: 240px;
+}
+
+.farm-count-pill {
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: rgba(15, 23, 42, .85);
+  border: 1px solid rgba(56, 189, 248, .25);
+  white-space: nowrap;
+}
+
+.farm-reslist-scroll {
+  max-height: 290px;
+  overflow-y: auto;
+  padding: 6px 4px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, .18);
+  background: rgba(6, 11, 24, .55);
+}
+
+.resbtn .res-star {
+  color: #fbbf24;
+  font-size: .78rem;
+  margin-left: 2px;
+}
+
+.farm-loc-pill {
+  margin: 6px 0 4px 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(56, 189, 248, .1);
+  border: 1px solid rgba(56, 189, 248, .32);
+  color: #bae6fd;
+  font-size: .86rem;
+}
+
+.farm-desc {
+  margin: 4px 0 0 0;
+  color: var(--muted);
+  font-size: .84rem;
+  line-height: 1.45;
+}

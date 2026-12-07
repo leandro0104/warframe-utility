@@ -2,7 +2,7 @@ import { $, $$, esc, D, P, img, imgM, imgC, fmt, plat, platBtn, price, chance, r
 import { openModal } from './ui.js';
 import { TIERS, TIER_COLORS } from './tiers.js';
 import { FRAME_BUILDS, WEAPON_BUILDS } from './builds.js?v=27.4';
-import { DARK_SECTOR_SURVIVALS, RESOURCE_GUIDE } from './darksector.js';
+import { DARK_SECTOR_SURVIVALS, RESOURCE_GUIDE } from './darksector.js?v=27.6';
 import { PLAT_CATEGORIES, PLAT_ROUTES, EXTRA_MODS_LIVE, SPECIAL_PLAT_ITEMS, PRIME_JUNK_RATES, PLAT_TIPS } from './platData.js?v=26.7';
 import { renderRivenStrategyView } from './rivenStrategy.js?v=27.3';
 import { TYPE_ES, translateNode } from './lang.js';
@@ -1355,20 +1355,173 @@ export function builds(root) {
   return draw;
 }
 
-// ========================= FARM (recursos + Dark Sectors + reliquias) =========================
+// ========================= FARM (recursos OFICIALES EN VIVO + Dark Sectors + reliquias) =========================
+let liveResourcesCache = null;
+
+const FARM_REGIONS = [
+  { key: 'all', label: '🌐 Todos' },
+  { key: 'guides', label: '⭐ Guías Top' },
+  { key: 'duviri', label: '🐉 Duviri' },
+  { key: 'hollvania', label: '📼 1999 (Höllvania)' },
+  { key: 'sanctum', label: '👁️ Sanctum' },
+  { key: 'zariman', label: '🚀 Zariman' },
+  { key: 'openworld', label: '🌿 Mundos Abiertos' },
+  { key: 'railjack', label: '🛸 Railjack' },
+  { key: 'origin', label: '🪐 Sistema Origen' },
+];
+
+const FARM_REGION_LABELS = {
+  duviri: '🐉 Duviri',
+  hollvania: '📼 1999 (Höllvania)',
+  sanctum: '👁️ Sanctum Anatomica',
+  zariman: '🚀 Zariman Ten Zero',
+  openworld: '🌿 Mundo Abierto',
+  railjack: '🛸 Railjack',
+  origin: '🪐 Sistema Origen',
+};
+
+function mergeResourcesWithStatic(liveList) {
+  const staticList = Array.isArray(D.res) ? D.res : [];
+  const staticByKey = new Map(staticList.map((r) => [r.name.toLowerCase(), r]));
+  const merged = [];
+  const seen = new Set();
+
+  if (Array.isArray(liveList) && liveList.length) {
+    for (const lr of liveList) {
+      const key = lr.name.toLowerCase();
+      seen.add(key);
+      const st = staticByKey.get(key);
+      merged.push({
+        ...lr,
+        localImg: st?.localImg,
+        mi: st?.mi,
+        img: lr.img || st?.img,
+        missions: (lr.missions && lr.missions.length) ? lr.missions : (st?.missions || []),
+        enemies: (lr.enemies && lr.enemies.length) ? lr.enemies : (st?.enemies || []),
+      });
+    }
+  }
+
+  for (const st of staticList) {
+    const key = st.name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push({
+      ...st,
+      region: /lanthorn/i.test(st.name) ? 'zariman' : /isos/i.test(st.name) ? 'railjack' : /pyrol/i.test(st.name) ? 'openworld' : 'origin',
+    });
+  }
+
+  // Poner primero los que tienen guía curada cuando están en el mismo nivel, luego alfabético ES
+  merged.sort((a, b) => {
+    const ga = RESOURCE_GUIDE[a.name] ? 0 : 1;
+    const gb = RESOURCE_GUIDE[b.name] ? 0 : 1;
+    if (ga !== gb) return ga - gb;
+    const na = a.es || t(a.name, RESOURCE_GUIDE[a.name]?.nameEs || a.name);
+    const nb = b.es || t(b.name, RESOURCE_GUIDE[b.name]?.nameEs || b.name);
+    return na.localeCompare(nb, 'es');
+  });
+  return merged;
+}
+
 export function farm(root) {
-  const resList = Array.isArray(D.res) ? D.res : [];
-  let tab = 'res', cur = resList.find((r) => r.name === 'Orokin Cell') || resList[0] || { name: 'Orokin Cell', missions: [], enemies: [] }, tier = 'Lith';
-  root.innerHTML = `<section class="page-head"><h1>📍 Dónde farmear (Supervivencia & Sectores Oscuros)</h1>
-    <p>Lugares recomendados con <b>bonificación de recursos (+10% a +35%)</b>, facción de infestados y estrategias de escuadrón, además de las tablas oficiales de drops.</p></section>
-    <div class="seg wrap" id="mainseg">
-      <button data-v="res" class="on">Recursos & Guía de Supervivencia</button>
-      <button data-v="darksectors">⭐ Nodos de Supervivencia con Bonus (+35%)</button>
-      <button data-v="relic">Reliquias por era</button>
+  let allResources = mergeResourcesWithStatic(liveResourcesCache?.resources);
+  let liveMeta = liveResourcesCache?.meta || null;
+  let loading = !liveResourcesCache;
+  let tab = 'res';
+  let region = 'all';
+  let q = '';
+  let curName = 'Orokin Cell';
+  let tier = 'Lith';
+
+  root.innerHTML = `<section class="page-head prime-head-v2">
+    <div class="prime-head-top">
+      <div>
+        <h1>📍 Dónde farmear (Recursos Oficiales en Vivo & Sectores Oscuros)</h1>
+        <p>Catálogo completo sincronizado desde el <b>Public Export oficial de Warframe</b> (Duviri, 1999 Höllvania, Sanctum, Zariman, Mundos Abiertos y Sistema Origen) + <b>guías de supervivencia con bonus (+10% a +35%)</b>.</p>
+      </div>
+      <div class="prime-sync-panel" id="farm-sync-panel"></div>
     </div>
-    <div class="results"></div>`;
+  </section>
+  <div class="seg wrap" id="mainseg">
+    <button data-v="res" class="on">📦 Recursos & Guías (${allResources.length})</button>
+    <button data-v="darksectors">⭐ Nodos de Supervivencia con Bonus (+35%)</button>
+    <button data-v="relic">Reliquias por era</button>
+  </div>
+  <div class="results"></div>`;
+
+  function resDisplayName(r) {
+    if (!r) return 'Recurso';
+    return r.es || t(r.name, RESOURCE_GUIDE[r.name]?.nameEs || r.name);
+  }
+
+  function renderFarmSyncPanel() {
+    const panel = $('#farm-sync-panel', root);
+    if (!panel) return;
+    let timeTxt = '';
+    if (liveMeta?.updatedAt) {
+      try {
+        timeTxt = new Intl.DateTimeFormat('es-CL', {
+          timeZone: 'America/Santiago', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+        }).format(new Date(liveMeta.updatedAt)) + ' hrs (CL)';
+      } catch {}
+    }
+    panel.innerHTML = `
+      <div class="prime-sync-badge ${liveMeta?.live ? 'is-live' : ''}">
+        <span class="${liveMeta?.live ? 'live-pulse' : 'sync-dot-warn'}"></span>
+        <div>
+          <b>${loading ? 'Sincronizando recursos oficiales…' : liveMeta?.live ? `${fmt(allResources.length)} Recursos Oficiales (DE)` : `Catálogo base (${allResources.length})`}</b>
+          <small>${liveMeta?.live ? `Public Export ES · ${timeTxt}` : 'Cargando Duviri, 1999, Sanctum y más…'}</small>
+        </div>
+      </div>
+      <button class="btn ghost prime-refresh-btn" id="btn-refresh-farm" ${loading ? 'disabled' : ''}>${loading ? '⏳' : '🔄 Actualizar'}</button>`;
+
+    const tabBtn = $('#mainseg button[data-v="res"]', root);
+    if (tabBtn) tabBtn.textContent = `📦 Recursos & Guías (${allResources.length})`;
+  }
+
+  async function loadLiveResources(force = false) {
+    if (!force && liveResourcesCache) {
+      allResources = mergeResourcesWithStatic(liveResourcesCache.resources);
+      liveMeta = liveResourcesCache.meta;
+      loading = false;
+      draw();
+      return;
+    }
+    loading = true;
+    renderFarmSyncPanel();
+    try {
+      const r = await fetch('/api/resources' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      if (r.ok) {
+        const j = await r.json();
+        if (j && Array.isArray(j.resources) && j.resources.length) {
+          liveResourcesCache = j;
+          allResources = mergeResourcesWithStatic(j.resources);
+          liveMeta = j.meta;
+        }
+      }
+    } catch {}
+    loading = false;
+    if (document.body.contains(root)) draw();
+  }
+
+  function renderDropsList(items, isMission) {
+    if (!items || !items.length) {
+      return `<p class="muted small">${isMission ? 'Sin misiones directas en la tabla de drops (se obtiene explorando la zona o rompiendo nodos/contenedores).' : 'Sin enemigos específicos en la tabla de drops (cae de depósitos, plantas o contenedores del mapa).'}</p>`;
+    }
+    // Soportar tanto formato enriquecido de D.res (con mode/rot) como formato oficial de /api/resources
+    const hasRichMeta = items.some((x) => x.mode || x.rot || x.x);
+    if (hasRichMeta) return srcList(items);
+    return `<ul class="srcs">${items.map((d) => `
+      <li>
+        <span class="k">${isMission ? '🎯' : '☠️'}</span>
+        <span class="w">${esc(translateNode(d.w || ''))}</span>
+        ${d.c != null ? `<span class="c">${chance(d.c)}</span>` : ''}
+      </li>`).join('')}</ul>`;
+  }
 
   function draw() {
+    renderFarmSyncPanel();
     const res = $('.results', root);
     if (tab === 'darksectors') {
       res.innerHTML = `
@@ -1388,16 +1541,63 @@ export function farm(root) {
             </tbody>
           </table>
         </article>`;
-    } else if (tab === 'res') {
-      const guide = cur?.name ? RESOURCE_GUIDE[cur.name] : null;
-      const resNameEs = cur?.name ? t(cur.name, guide?.nameEs || cur.name) : 'Recurso';
-      res.innerHTML = `
-        <div class="reslist">${(Array.isArray(D.res) ? D.res : []).map((r) => {
-          const rEs = t(r.name, r.name);
-          const rImg = r.localImg || (r.mi ? imgM(r.mi) : imgC(r.img));
-          return `<button class="resbtn ${r === cur ? 'on' : ''}" data-r="${esc(r.name)}">${img(rImg, 'ri', r.name)}<span>${esc(rEs)}</span></button>`;
-        }).join('')}</div>
+      return;
+    }
 
+    if (tab === 'relic') {
+      res.innerHTML = `<div class="seg wrap">${['Lith', 'Meso', 'Neo', 'Axi', 'Requiem'].map((tierKey) => `<button data-t="${tierKey}" class="${tierKey === tier ? 'on' : ''}">${tierKey}</button>`).join('')}</div>
+      <article class="card wide"><header><div class="relic-ico ${tier}">${tier}</div><div><h3>Mejores nodos para reliquias ${tier}</h3><p class="muted small">Probabilidad acumulada de reliquias ${tier} por rotación (≈100% asegura prácticamente una reliquia en esa rotación).</p></div></header>
+      <ul class="srcs">${(D.relicfarm[tier] || []).map((f) => `<li><span class="k">🎯</span><span class="w">${esc(f.w)} (${esc(f.mode)}${f.rot ? ' · rot. ' + esc(f.rot) : ''}) <small>${f.n} reliquias distintas</small></span><span class="c">${f.c}%</span></li>`).join('')}</ul></article>`;
+      return;
+    }
+
+    const qn = norm(q);
+    const filtered = allResources.filter((r) => {
+      if (region === 'guides' && !RESOURCE_GUIDE[r.name]) return false;
+      if (region !== 'all' && region !== 'guides' && r.region !== region) return false;
+      if (!qn) return true;
+      return (
+        norm(resDisplayName(r)).includes(qn) ||
+        norm(r.name).includes(qn) ||
+        norm(r.location || '').includes(qn) ||
+        norm(r.desc || '').includes(qn)
+      );
+    });
+
+    let cur = filtered.find((r) => r.name === curName) || filtered[0] || allResources.find((r) => r.name === curName) || allResources[0];
+    if (cur) curName = cur.name;
+
+    const guide = cur?.name ? RESOURCE_GUIDE[cur.name] : null;
+    const resNameEs = resDisplayName(cur);
+    const showEn = cur && resNameEs.toLowerCase() !== cur.name.toLowerCase();
+    const curImg = cur ? (cur.localImg || (cur.mi ? imgM(cur.mi) : imgC(cur.img))) : '';
+    const regionLabel = cur?.region ? (FARM_REGION_LABELS[cur.region] || '🪐 Sistema Origen') : '';
+    const curWiki = cur?.wiki || (cur ? wikiLink(cur.name) : '#');
+
+    res.innerHTML = `
+      <div class="farm-controls">
+        <div class="seg wrap" id="farm-region-seg">
+          ${FARM_REGIONS.map((rg) => `<button data-rg="${rg.key}" class="${rg.key === region ? 'on' : ''}">${rg.label}</button>`).join('')}
+        </div>
+        <div class="farm-search-row">
+          <input type="search" id="farm-search" value="${esc(q)}" placeholder="🔍 Buscar cualquier recurso en español o inglés (ej. Tasoma, Pathos, Estela, Höllvania, Célula…)">
+          <span class="muted small farm-count-pill"><b>${filtered.length}</b> de <b>${allResources.length}</b> recursos</span>
+        </div>
+      </div>
+
+      ${filtered.length ? `
+        <div class="reslist farm-reslist-scroll">${filtered.map((r) => {
+          const rEs = resDisplayName(r);
+          const rImg = r.localImg || (r.mi ? imgM(r.mi) : imgC(r.img));
+          const hasGuide = Boolean(RESOURCE_GUIDE[r.name]);
+          return `<button class="resbtn ${r.name === cur?.name ? 'on' : ''} ${hasGuide ? 'has-guide' : ''}" data-r="${esc(r.name)}" title="${esc(rEs)} (${esc(r.name)})${r.location ? ' · ' + esc(r.location) : ''}">
+            ${img(rImg, 'ri', r.name)}
+            <span>${esc(rEs)}</span>
+            ${hasGuide ? '<span class="res-star" title="Tiene guía de escuadrón recomendada">★</span>' : ''}
+          </button>`;
+        }).join('')}</div>` : `<div class="notice">No se encontraron recursos para “${esc(q)}” en esta zona. Prueba seleccionando <b>🌐 Todos</b>.</div>`}
+
+      ${cur ? `
         ${guide ? `
         <article class="card wide highlight-farm">
           <header><div class="relic-ico Axi">⭐</div><div>
@@ -1419,29 +1619,64 @@ export function farm(root) {
         </article>` : ''}
 
         <article class="card wide">
-          <header>${img(cur.localImg || (cur.mi ? imgM(cur.mi) : imgC(cur.img)), 'big-img', cur.name)}<div><h3>${esc(resNameEs)} (${esc(cur.name)})</h3><p class="muted small">Otras fuentes según datos de drops oficiales</p></div></header>
+          <header>
+            ${img(curImg, 'big-img', cur.name)}
+            <div style="flex:1;min-width:0">
+              <div class="meta" style="margin-bottom:4px">
+                ${regionLabel ? `<span class="badge type">${esc(regionLabel)}</span>` : ''}
+                ${cur.type && cur.type !== 'Resource' ? `<span class="badge">${esc(cur.type === 'Gem' ? '💎 Mineral / Gema' : cur.type === 'Plant' ? '🌱 Planta' : cur.type)}</span>` : ''}
+                ${cur.tradable ? `<span class="badge ok">💱 Comerciable</span>` : ''}
+              </div>
+              <h3>${esc(resNameEs)}${showEn ? ` <small class="muted">(${esc(cur.name)})</small>` : ''}</h3>
+              ${cur.location ? `<p class="farm-loc-pill">📍 <b>Ubicación oficial (DE):</b> ${esc(cur.location)}</p>` : ''}
+              ${cur.desc ? `<p class="farm-desc">${esc(cur.desc)}</p>` : ''}
+            </div>
+            <a class="btn ghost" target="_blank" rel="noopener" href="${esc(curWiki)}">Wiki Oficial ↗</a>
+          </header>
           <div class="two">
-            <div><h4>🎯 Misiones y alijos</h4>${(cur.missions || []).length ? srcList(cur.missions) : '<p class="muted small">Sin misiones en tablas de drops.</p>'}</div>
-            <div><h4>☠️ Enemigos y contenedores</h4>${(cur.enemies || []).length ? srcList(cur.enemies) : '<p class="muted small">Sin enemigos en tablas de drops.</p>'}</div>
+            <div><h4>🎯 Misiones, contratos y alijos</h4>${renderDropsList(cur.missions, true)}</div>
+            <div><h4>☠️ Enemigos y contenedores</h4>${renderDropsList(cur.enemies, false)}</div>
           </div>
-        </article>`;
-    } else {
-      res.innerHTML = `<div class="seg wrap">${['Lith', 'Meso', 'Neo', 'Axi', 'Requiem'].map((tierKey) => `<button data-t="${tierKey}" class="${tierKey === tier ? 'on' : ''}">${tierKey}</button>`).join('')}</div>
-      <article class="card wide"><header><div class="relic-ico ${tier}">${tier}</div><div><h3>Mejores nodos para reliquias ${tier}</h3><p class="muted small">Probabilidad acumulada de reliquias ${tier} por rotación (≈100% asegura prácticamente una reliquia en esa rotación).</p></div></header>
-      <ul class="srcs">${(D.relicfarm[tier] || []).map((f) => `<li><span class="k">🎯</span><span class="w">${esc(f.w)} (${esc(f.mode)}${f.rot ? ' · rot. ' + esc(f.rot) : ''}) <small>${f.n} reliquias distintas</small></span><span class="c">${f.c}%</span></li>`).join('')}</ul></article>`;
+        </article>` : ''}`;
+
+    // Mantener el foco si el usuario está escribiendo en el buscador
+    if (document.activeElement?.id !== 'farm-search' && root._keepFarmFocus) {
+      const inp = $('#farm-search', root);
+      if (inp) {
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      }
+      root._keepFarmFocus = false;
     }
   }
 
+  root.addEventListener('input', debounce((e) => {
+    if (e.target.id === 'farm-search') {
+      q = e.target.value;
+      root._keepFarmFocus = true;
+      draw();
+    }
+  }, 160));
+
   root.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-refresh-farm')) {
+      loadLiveResources(true);
+      return;
+    }
     const sb = e.target.closest('#mainseg button');
     if (sb) {
       tab = sb.dataset.v;
       $$('#mainseg button', root).forEach((x) => x.classList.toggle('on', x === sb));
       return draw();
     }
+    const rgb = e.target.closest('#farm-region-seg button');
+    if (rgb) {
+      region = rgb.dataset.rg;
+      return draw();
+    }
     const rb = e.target.closest('.resbtn');
     if (rb) {
-      cur = (Array.isArray(D.res) ? D.res : []).find((r) => r.name === rb.dataset.r) || cur;
+      curName = rb.dataset.r;
       return draw();
     }
     const tb = e.target.closest('[data-t]');
@@ -1450,7 +1685,9 @@ export function farm(root) {
       draw();
     }
   });
+
   draw();
+  loadLiveResources(false);
 }
 
 // ========================= WARFRAMES =========================
