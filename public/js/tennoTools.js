@@ -27,45 +27,74 @@ function saveNotifSettings(cfg) {
   localStorage.setItem(NOTIF_STORAGE_KEY, JSON.stringify(cfg));
 }
 
-// Generador de sonido sutil Tenno con Web Audio API (sin dependencias externas)
+// Generador de sonido de campana Tenno con Web Audio API (AudioContext reutilizable + desbloqueo automático)
+let sharedAudioCtx = null;
+
+function getUnlockedAudioCtx() {
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+  if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+    sharedAudioCtx = new AudioCtx();
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {});
+  }
+  return sharedAudioCtx;
+}
+
+// Desbloquear el AudioContext en la primera interacción para que las alertas en segundo plano puedan sonar
+if (typeof document !== 'undefined') {
+  const unlockOnce = () => { try { getUnlockedAudioCtx(); } catch {} };
+  document.addEventListener('pointerdown', unlockOnce, { once: true, passive: true });
+  document.addEventListener('keydown', unlockOnce, { once: true, passive: true });
+}
+
+function scheduleBellChime(ctx) {
+  const now = ctx.currentTime + 0.02;
+  const notes = [
+    { freq: 587.33, start: 0.00, dur: 0.55, vol: 0.36 }, // D5
+    { freq: 880.00, start: 0.14, dur: 0.65, vol: 0.40 }, // A5
+    { freq: 1174.66, start: 0.28, dur: 0.85, vol: 0.32 }, // D6 (brillo de campana)
+  ];
+
+  for (const n of notes) {
+    // Tono fundamental (sine)
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(n.freq, now + n.start);
+    gain.gain.setValueAtTime(0.0001, now + n.start);
+    gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + n.start);
+    osc.stop(now + n.start + n.dur + 0.03);
+
+    // Armónico metálico sutil (triangle a 2x frecuencia)
+    const over = ctx.createOscillator();
+    const overGain = ctx.createGain();
+    over.type = 'triangle';
+    over.frequency.setValueAtTime(n.freq * 2, now + n.start);
+    overGain.gain.setValueAtTime(0.0001, now + n.start);
+    overGain.gain.linearRampToValueAtTime(n.vol * 0.22, now + n.start + 0.01);
+    overGain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur * 0.55);
+    over.connect(overGain);
+    overGain.connect(ctx.destination);
+    over.start(now + n.start);
+    over.stop(now + n.start + n.dur * 0.6);
+  }
+}
+
 function playTennoChime() {
   try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return false;
-    const ctx = new AudioCtx();
+    const ctx = getUnlockedAudioCtx();
+    if (!ctx) return false;
     if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      ctx.resume().then(() => scheduleBellChime(ctx)).catch(() => {});
+    } else {
+      scheduleBellChime(ctx);
     }
-    const now = ctx.currentTime + 0.02;
-
-    // Tono 1 (suave y armónico)
-    const osc1 = ctx.createOscillator();
-    const gain1 = ctx.createGain();
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(587.33, now); // D5
-    gain1.gain.setValueAtTime(0.001, now);
-    gain1.gain.linearRampToValueAtTime(0.16, now + 0.02);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-    osc1.connect(gain1);
-    gain1.connect(ctx.destination);
-    osc1.start(now);
-    osc1.stop(now + 0.46);
-
-    // Tono 2 (resolución de campana)
-    const osc2 = ctx.createOscillator();
-    const gain2 = ctx.createGain();
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(880.00, now + 0.14); // A5
-    gain2.gain.setValueAtTime(0.001, now + 0.14);
-    gain2.gain.linearRampToValueAtTime(0.18, now + 0.16);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-    osc2.connect(gain2);
-    gain2.connect(ctx.destination);
-    osc2.start(now + 0.14);
-    osc2.stop(now + 0.74);
-
-    // Cerrar AudioContext al terminar para evitar límite de contextos del navegador
-    setTimeout(() => { ctx.close().catch(() => {}); }, 950);
     return true;
   } catch (e) {
     return false;
@@ -1260,6 +1289,9 @@ export function renderNotificationSettings(container) {
   bindToggle('toggle-notif-sound', 'sound');
 
   $('#test-notif-btn', container)?.addEventListener('click', async () => {
+    // Desbloquear audio inmediatamente dentro del gesto directo del clic (antes de cualquier await)
+    getUnlockedAudioCtx();
+
     const fb = $('#test-notif-feedback', container);
     if ('Notification' in window && Notification.permission === 'default') {
       try {
@@ -1281,14 +1313,17 @@ export function renderNotificationSettings(container) {
     );
 
     if (fb) {
+      const soundNote = res.soundPlayed
+        ? '🔊 Con sonido de campana.'
+        : '🔇 Sin sonido (activa "Sonido de Campana" arriba si quieres escucharlo).';
       if (res.desktopSent) {
         fb.textContent = cfg.enabled
-          ? '✅ Notificación enviada (escritorio + aviso en pantalla). Si no ves el banner de Windows, revisa "No molestar" en Windows.'
-          : '✅ Prueba enviada. Recuerda activar "Activar Sistema de Notificaciones" arriba para recibir alertas automáticas.';
+          ? `✅ Notificación enviada (escritorio + pantalla). ${soundNote}`
+          : `✅ Prueba enviada. ${soundNote} Recuerda activar "Activar Sistema de Notificaciones" para alertas automáticas.`;
       } else if ('Notification' in window && Notification.permission === 'denied') {
-        fb.textContent = '⚠️ Aviso en pantalla enviado, pero el navegador tiene bloqueadas las notificaciones de escritorio (actívalas en el candado de la barra de direcciones).';
+        fb.textContent = `⚠️ Aviso en pantalla enviado. ${soundNote} (Las notificaciones de escritorio están bloqueadas en el candado del navegador).`;
       } else {
-        fb.textContent = '✅ Aviso en pantalla enviado (autoriza el permiso arriba para recibir también banners de escritorio en segundo plano).';
+        fb.textContent = `✅ Aviso en pantalla enviado. ${soundNote}`;
       }
     }
   });

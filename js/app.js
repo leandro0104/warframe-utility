@@ -3,7 +3,7 @@ import './ui.js';
 import * as V1 from './views1.js?v=27.5';
 import * as V2 from './views2.js?v=27.6';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=26.4';
-import { tennoToolsMainView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=27.7';
+import { tennoToolsMainView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=27.8';
 
 // Limpieza de caché de tema previo
 try {
