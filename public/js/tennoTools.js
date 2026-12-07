@@ -31,46 +31,90 @@ function saveNotifSettings(cfg) {
 function playTennoChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return false;
     const ctx = new AudioCtx();
-    const now = ctx.currentTime;
-    
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+    const now = ctx.currentTime + 0.02;
+
     // Tono 1 (suave y armónico)
     const osc1 = ctx.createOscillator();
     const gain1 = ctx.createGain();
     osc1.type = 'sine';
     osc1.frequency.setValueAtTime(587.33, now); // D5
-    gain1.gain.setValueAtTime(0.12, now);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+    gain1.gain.setValueAtTime(0.001, now);
+    gain1.gain.linearRampToValueAtTime(0.16, now + 0.02);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
     osc1.connect(gain1);
     gain1.connect(ctx.destination);
     osc1.start(now);
-    osc1.stop(now + 0.4);
+    osc1.stop(now + 0.46);
 
     // Tono 2 (resolución de campana)
     const osc2 = ctx.createOscillator();
     const gain2 = ctx.createGain();
     osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(880.00, now + 0.12); // A5
-    gain2.gain.setValueAtTime(0.15, now + 0.12);
-    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+    osc2.frequency.setValueAtTime(880.00, now + 0.14); // A5
+    gain2.gain.setValueAtTime(0.001, now + 0.14);
+    gain2.gain.linearRampToValueAtTime(0.18, now + 0.16);
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
     osc2.connect(gain2);
     gain2.connect(ctx.destination);
-    osc2.start(now + 0.12);
-    osc2.stop(now + 0.6);
+    osc2.start(now + 0.14);
+    osc2.stop(now + 0.74);
+
+    // Cerrar AudioContext al terminar para evitar límite de contextos del navegador
+    setTimeout(() => { ctx.close().catch(() => {}); }, 950);
+    return true;
   } catch (e) {
-    // AudioContext puede estar silenciado en navegadores estrictos
+    return false;
   }
+}
+
+// Toast visual en pantalla (funciona siempre, incluso si Windows tiene "No molestar" activo)
+function showInAppToast(title, body, { onClick } = {}) {
+  let stack = document.getElementById('wf-toast-stack');
+  if (!stack) {
+    stack = document.createElement('div');
+    stack.id = 'wf-toast-stack';
+    stack.className = 'wf-toast-stack';
+    document.body.appendChild(stack);
+  }
+  const el = document.createElement('div');
+  el.className = 'wf-toast';
+  el.innerHTML = `
+    <div class="wf-toast-ico">💠</div>
+    <div class="wf-toast-body">
+      <b>${esc(title)}</b>
+      <p>${esc(body)}</p>
+    </div>
+    <button class="wf-toast-close" aria-label="Cerrar">✕</button>
+  `;
+  const dismiss = () => {
+    el.classList.add('out');
+    setTimeout(() => el.remove(), 220);
+  };
+  el.querySelector('.wf-toast-close')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    dismiss();
+  });
+  el.addEventListener('click', () => {
+    if (onClick) onClick();
+    dismiss();
+  });
+  stack.appendChild(el);
+  setTimeout(dismiss, 7000);
 }
 
 export function triggerSystemNotification(title, body, tag = 'wf-notif', { playSound = false, dedupeMs = 6 * 60 * 60 * 1000, force = false } = {}) {
   const cfg = getNotifSettings();
-  if (!cfg.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!force && !cfg.enabled) return { sent: false, reason: 'disabled' };
 
   // Evitar notificaciones repetidas para la misma fisura/evento (persiste entre recargas)
   let sentMap = {};
   try { sentMap = JSON.parse(localStorage.getItem(NOTIF_SENT_KEY)) || {}; } catch (e) {}
-  if (!force && sentMap[tag] && (Date.now() - sentMap[tag] < dedupeMs)) return;
+  if (!force && sentMap[tag] && (Date.now() - sentMap[tag] < dedupeMs)) return { sent: false, reason: 'deduped' };
 
   if (!force) {
     // Limpiar entradas antiguas (> 24h)
@@ -86,18 +130,33 @@ export function triggerSystemNotification(title, body, tag = 'wf-notif', { playS
   const shouldRing = !!(cfg.sound && playSound);
   if (shouldRing) playTennoChime();
 
-  const notif = new Notification(title, {
-    body: body,
-    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">💠</text></svg>',
-    tag: tag,
-    silent: !shouldRing
+  // Mostrar siempre toast visual dentro de la app
+  showInAppToast(title, body, {
+    onClick: () => { location.hash = '#/status'; }
   });
 
-  notif.onclick = () => {
-    window.focus();
-    location.hash = '#/status';
-    notif.close();
-  };
+  // Notificación nativa del sistema si el navegador tiene permiso
+  let desktopSent = false;
+  let desktopError = null;
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      const notif = new Notification(title, {
+        body: body,
+        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">💠</text></svg>',
+        tag: force ? `${tag}-${Date.now()}` : tag,
+        silent: !shouldRing
+      });
+      notif.onclick = () => {
+        window.focus();
+        location.hash = '#/status';
+        notif.close();
+      };
+      desktopSent = true;
+    } catch (e) {
+      desktopError = e?.message || 'Error al crear notificación nativa';
+    }
+  }
+  return { sent: true, desktopSent, soundPlayed: shouldRing, desktopError };
 }
 
 export function checkBackgroundNotifications(ws) {
@@ -1168,8 +1227,9 @@ export function renderNotificationSettings(container) {
         </label>
       </div>
 
-      <div style="margin-top:16px;">
+      <div class="notif-test-row" style="margin-top:16px;">
         <button class="btn ghost" id="test-notif-btn">🔔 Probar Notificación de Ejemplo</button>
+        <span class="small muted" id="test-notif-feedback"></span>
       </div>
     </div>
   `;
@@ -1199,16 +1259,37 @@ export function renderNotificationSettings(container) {
   bindToggle('toggle-notif-baro', 'baroKiTeer');
   bindToggle('toggle-notif-sound', 'sound');
 
-  $('#test-notif-btn', container)?.addEventListener('click', () => {
-    if ('Notification' in window && Notification.permission === 'granted') {
-      triggerSystemNotification(
-        '🔥 Prueba: ¡Cascada del Vacío en Camino de Acero!',
-        'Así sonará y se verá la alerta cuando aparezca una Cascada del Vacío en Camino de Acero.',
-        'wf-test-cascade-sp',
-        { playSound: true, force: true }
-      );
-    } else {
-      alert('Debes autorizar las notificaciones en el navegador primero para probarlas.');
+  $('#test-notif-btn', container)?.addEventListener('click', async () => {
+    const fb = $('#test-notif-feedback', container);
+    if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        const p = await Notification.requestPermission();
+        if (p === 'granted') {
+          cfg.enabled = true;
+          saveNotifSettings(cfg);
+          const chk = $('#toggle-notif-enabled', container);
+          if (chk) chk.checked = true;
+        }
+      } catch {}
+    }
+
+    const res = triggerSystemNotification(
+      '🔥 Prueba: ¡Cascada del Vacío en Camino de Acero!',
+      'Así sonará y se verá la alerta cuando aparezca una Cascada del Vacío en Camino de Acero.',
+      'wf-test-cascade-sp',
+      { playSound: true, force: true }
+    );
+
+    if (fb) {
+      if (res.desktopSent) {
+        fb.textContent = cfg.enabled
+          ? '✅ Notificación enviada (escritorio + aviso en pantalla). Si no ves el banner de Windows, revisa "No molestar" en Windows.'
+          : '✅ Prueba enviada. Recuerda activar "Activar Sistema de Notificaciones" arriba para recibir alertas automáticas.';
+      } else if ('Notification' in window && Notification.permission === 'denied') {
+        fb.textContent = '⚠️ Aviso en pantalla enviado, pero el navegador tiene bloqueadas las notificaciones de escritorio (actívalas en el candado de la barra de direcciones).';
+      } else {
+        fb.textContent = '✅ Aviso en pantalla enviado (autoriza el permiso arriba para recibir también banners de escritorio en segundo plano).';
+      }
     }
   });
 }

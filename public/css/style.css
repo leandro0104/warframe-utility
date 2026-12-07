@@ -7124,3 +7124,89 @@ button.btn-riven-lock.locked {
   font-size: .84rem;
   line-height: 1.45;
 }
+
+/* ==================== TOAST IN-APP DE NOTIFICACIONES ==================== */
+.notif-test-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.wf-toast-stack {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+  width: calc(100vw - 32px);
+  pointer-events: none;
+}
+
+.wf-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(16, 28, 58, .98), rgba(8, 15, 34, .98));
+  border: 1px solid rgba(56, 189, 248, .55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, .75), 0 0 22px rgba(56, 189, 248, .22);
+  color: #f8fafc;
+  cursor: pointer;
+  animation: wfToastIn .22s ease-out;
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.wf-toast.out {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.wf-toast-ico {
+  font-size: 1.45rem;
+  line-height: 1;
+  flex: none;
+}
+
+.wf-toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.wf-toast-body b {
+  display: block;
+  font-size: .92rem;
+  color: #fde68a;
+  margin-bottom: 3px;
+}
+
+.wf-toast-body p {
+  margin: 0;
+  font-size: .82rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.wf-toast-close {
+  background: none;
+  border: 0;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: .95rem;
+  padding: 2px 4px;
+  line-height: 1;
+}
+
+.wf-toast-close:hover {
+  color: #fff;
+}
+
+@keyframes wfToastIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
