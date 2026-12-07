@@ -210,11 +210,9 @@ main {
   gap: 4px;
   padding: 18px;
   border-radius: 14px;
-  background: linear-gradient(160deg, rgba(14, 25, 52, .82), rgba(9, 17, 36, .9));
+  background: linear-gradient(160deg, rgba(14, 25, 52, .92), rgba(9, 17, 36, .96));
   border: 1px solid rgba(56, 189, 248, .3);
   color: var(--txt);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 25px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .08);
   transition: .18s;
   cursor: pointer;
@@ -260,14 +258,13 @@ main {
 
 input[type=search],
 select {
-  background: rgba(8, 15, 32, .85);
+  background: rgba(8, 15, 32, .94);
   color: var(--txt);
   border: 1px solid rgba(56, 189, 248, .35);
   border-radius: 10px;
   padding: 9px 12px;
   font: inherit;
   min-width: 160px;
-  backdrop-filter: blur(6px);
   transition: border-color .15s, box-shadow .15s
 }
 
@@ -285,13 +282,12 @@ select:focus {
 
 .seg {
   display: inline-flex;
-  background: rgba(9, 16, 32, .85);
+  background: rgba(9, 16, 32, .94);
   border: 1px solid rgba(56, 189, 248, .28);
   border-radius: 10px;
   padding: 3px;
   gap: 2px;
-  margin: 6px 0 10px;
-  backdrop-filter: blur(8px)
+  margin: 6px 0 10px
 }
 
 .seg.wrap {
@@ -355,15 +351,13 @@ select:focus {
 }
 
 .card {
-  background: linear-gradient(165deg, rgba(14, 25, 52, .82) 0%, rgba(8, 15, 34, .9) 100%);
+  background: linear-gradient(165deg, rgba(14, 25, 52, .92) 0%, rgba(8, 15, 34, .96) 100%);
   border: 1px solid rgba(56, 189, 248, .3);
   border-radius: 16px;
   padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 8px 30px rgba(0, 0, 0, .6), inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 18px rgba(56, 189, 248, .06);
   transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease
 }
@@ -1348,7 +1342,7 @@ main:has(.builds-container) {
 }
 
 .fissure-card {
-  background: linear-gradient(160deg, rgba(14, 25, 52, .82) 0%, rgba(9, 17, 36, .92) 100%);
+  background: linear-gradient(160deg, rgba(14, 25, 52, .92) 0%, rgba(9, 17, 36, .97) 100%);
   border: 1px solid rgba(56, 189, 248, .25);
   border-radius: 14px;
   padding: 14px 16px;
@@ -1358,8 +1352,6 @@ main:has(.builds-container) {
   gap: 10px;
   position: relative;
   overflow: hidden;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
   transition: transform .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease, border-color .2s ease
 }
@@ -1777,13 +1769,11 @@ main:has(.builds-container) {
 
 .build-showcase {
   width: 100%;
-  background: linear-gradient(175deg, rgba(14, 25, 52, .88) 0%, rgba(8, 15, 34, .95) 100%);
+  background: linear-gradient(175deg, rgba(14, 25, 52, .94) 0%, rgba(8, 15, 34, .98) 100%);
   border: 1px solid rgba(56, 189, 248, .32);
   border-radius: 20px;
   padding: 26px 28px;
   gap: 20px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 12px 36px rgba(0, 0, 0, .6), 0 0 20px rgba(56, 189, 248, .08);
   transition: border-color .25s ease, box-shadow .25s ease;
   position: relative;
@@ -1864,14 +1854,12 @@ main:has(.builds-container) {
   align-items: center;
   justify-content: center;
   gap: 32px;
-  background: radial-gradient(ellipse at 50% 25%, rgba(16, 28, 58, .9) 0%, rgba(9, 16, 36, .95) 75%, #050814 100%);
+  background: radial-gradient(ellipse at 50% 25%, rgba(16, 28, 58, .94) 0%, rgba(9, 16, 36, .98) 75%, #050814 100%);
   border: 1px solid rgba(56, 189, 248, .35);
   border-radius: 20px;
   padding: 28px 24px;
   margin: 14px 0 24px;
   box-shadow: inset 0 0 40px rgba(0, 0, 0, .85), 0 12px 36px rgba(0, 0, 0, .6), 0 0 20px rgba(56, 189, 248, .1);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   position: relative;
   overflow: visible
 }
@@ -3113,14 +3101,12 @@ main:has(.builds-container) {
 
 /* ================== EQUIPO COMPLETO DEL CONJUNTO (BUILDS ADICIONALES) ================== */
 .wf-kit-selector {
-  background: linear-gradient(135deg, rgba(14, 25, 52, .85) 0%, rgba(8, 15, 34, .95) 100%);
+  background: linear-gradient(135deg, rgba(14, 25, 52, .92) 0%, rgba(8, 15, 34, .98) 100%);
   border: 1px solid rgba(56, 189, 248, .3);
   border-radius: 14px;
   padding: 14px 18px;
   margin: 14px 0 18px;
-  box-shadow: inset 0 0 20px rgba(0, 0, 0, .5);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px)
+  box-shadow: inset 0 0 20px rgba(0, 0, 0, .5)
 }
 
 .wf-kit-header {
@@ -3304,14 +3290,12 @@ main:has(.builds-container) {
 /* ================== GUÍA DE CONSEGUIR PLATINO RÁPIDO ================== */
 .plat-route-card {
   position: relative;
-  background: linear-gradient(170deg, rgba(14, 25, 52, .85) 0%, rgba(8, 15, 34, .95) 100%);
+  background: linear-gradient(170deg, rgba(14, 25, 52, .92) 0%, rgba(8, 15, 34, .97) 100%);
   border: 1px solid rgba(56, 189, 248, .3);
   margin-bottom: 20px;
   border-radius: 16px;
   padding: 22px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, .6);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease
 }
 
@@ -3461,13 +3445,11 @@ main:has(.builds-container) {
 }
 
 .plat-tip-card {
-  background: linear-gradient(160deg, rgba(14, 25, 52, .85) 0%, rgba(8, 15, 34, .95) 100%);
+  background: linear-gradient(160deg, rgba(14, 25, 52, .92) 0%, rgba(8, 15, 34, .97) 100%);
   border: 1px solid rgba(56, 189, 248, .3);
   border-left: 4px solid var(--gold);
   padding: 18px 20px;
-  border-radius: 14px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px)
+  border-radius: 14px
 }
 
 .plat-tip-card h3 {
@@ -6915,10 +6897,9 @@ button.btn-riven-lock.locked {
   font-weight: 800;
   padding: 2px 8px;
   border-radius: 99px;
-  background: rgba(15, 23, 42, .9);
+  background: rgba(15, 23, 42, .95);
   color: #fde68a;
   border: 1px solid rgba(232, 196, 106, .48);
-  backdrop-filter: blur(6px);
 }
 
 .mod-en-sub {
@@ -7055,4 +7036,30 @@ button.btn-riven-lock.locked {
   color: #fde68a;
   font-weight: 800;
   font-size: .7rem;
+}
+
+/* ==================== OPTIMIZACIÓN DE SCROLL FLUIDO (CONTENT-VISIBILITY) ==================== */
+.builds-load-more-wrap {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.grid.cards > .card,
+.grid.tiles > .tile,
+.fissures-grid > .fissure-card,
+.tier-row-v2,
+.plat-route-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+
+.grid.tiles.small > .tile {
+  contain-intrinsic-size: auto 190px;
+}
+
+.build-avatar-img,
+.shard-img-icon,
+.arcane-ico-img,
+.plat-item-img {
+  filter: none;
 }

@@ -25,7 +25,7 @@ const CDN_IMG = 'https://cdn.warframestat.us/img/';
 export const imgM = (p) => (p ? WFM_IMG + p : '');
 export const imgC = (n) => (n ? CDN_IMG + n : '');
 export const img = (src, cls = '', alt = '') =>
-  src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="${cls} noimg"></span>`;
+  src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : `<span class="${cls} noimg"></span>`;
 
 const CUSTOM_MOD_CARDS = {
   'umbral intensify': '/img/mods/umbral_intensify.png',

@@ -593,7 +593,7 @@ function wfModSlot(name, slotType = 'normal', isAura = false, isExilus = false) 
     : `Drenaje con polaridad (${drain}) · ${pol.label}`;
 
   const imgHtml = primaryImg
-    ? `<img class="wf-slot-mod-img" src="${esc(primaryImg)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer" ${fallbackImg ? `data-fb="${esc(fallbackImg)}" onerror="if(this.dataset.fb){const u=this.dataset.fb;this.dataset.fb='';this.src=u;}else{this.classList.add('ph');}"` : `onerror="this.classList.add('ph')"`}>`
+    ? `<img class="wf-slot-mod-img" src="${esc(primaryImg)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" ${fallbackImg ? `data-fb="${esc(fallbackImg)}" onerror="if(this.dataset.fb){const u=this.dataset.fb;this.dataset.fb='';this.src=u;}else{this.classList.add('ph');}"` : `onerror="this.classList.add('ph')"`}>`
     : `<span class="ph wf-slot-mod-img" aria-hidden="true"></span>`;
 
   return `
@@ -629,7 +629,7 @@ function wfArcaneSlot(name) {
     <div class="wf-arcane-slot" title="${esc(nameEs)} (${esc(name)})${esc(effTip)}">
       <div class="arcane-glyph-pedestal">
         <div class="arcane-glyph-inner">
-          ${imgSrc ? `<img class="arcane-ico-img" src="${esc(imgSrc)}" alt="${esc(name)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="arcane-default-icon">🔮</span>'}
+          ${imgSrc ? `<img class="arcane-ico-img" src="${esc(imgSrc)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '<span class="arcane-default-icon">🔮</span>'}
         </div>
       </div>
       <span class="arcane-label-name">${esc(nameEs)}</span>
@@ -886,7 +886,9 @@ function getDynamicWeaponBuild(name, catItem) {
 }
 
 export function builds(root) {
-  const S = { tab: 'frames', q: '', weaponSlot: 'all', sort: 'meta' };
+  const S = { tab: 'frames', q: '', weaponSlot: 'all', sort: 'meta', limit: 8 };
+  const lazyGearMap = new Map();
+  let lastFilteredList = [];
   root.innerHTML = `<section class="page-head prime-head-v2">
     <div class="prime-head-top">
       <div>
@@ -929,6 +931,248 @@ export function builds(root) {
           <b>${allLive ? 'Arsenal en Vivo (DE + Mods + Market)' : 'Sincronizando datos oficiales…'}</b>
           <small>${hasTiers ? `Tiers DE ${officialTiersCache.meta?.usageYear || ''}` : 'Cargando Tiers DE'} · ${hasMods ? `${fmt(buildsLiveModsMap.size)} mods oficiales` : 'Cargando Public Export'}</small>
         </div>
+      </div>`;
+  }
+
+  function renderBuildCardItem(x, itemIdx) {
+    const bs = x.builds || [x];
+    const nameEs = t(x.name, x.name);
+    const isPrimeAvail = !x.slot && D.cat[x.name + ' Prime'] ? x.name + ' Prime' : null;
+    const officialMeta = getOfficialMetaForBuild(x.name, x.slot);
+    return bs.map((b, bIdx) => {
+      const hasLoadout = b.loadout && b.loadout.length > 0;
+      const buildCost = calcBuildCost(b, x.slot);
+      // Shards HTML con imágenes oficiales del juego
+      let shardsHtml = '';
+      if (b.shards && b.shards.length) {
+        shardsHtml = `
+          <div class="wf-shards-wrapper">
+            <div class="wf-synergy-title">💎 Fragmentos de Arconte recomendados (5 ranuras):</div>
+            <div class="wf-shards-grid">
+              ${b.shards.map((s) => {
+                const shardType = (s.type || 'crimson').toLowerCase();
+                const shardImgSrc = `/img/shards/${s.tau ? 'tauforged_' : ''}${shardType}.png`;
+                const shardLabel = SHARD_NAMES_ES[shardType] || shardType;
+                return `
+                  <div class="shard-chip ${shardType}" title="${s.tau ? 'Tauforjado: ' : ''}${esc(s.stat)}">
+                    <img class="shard-img-icon" src="${shardImgSrc}" alt="${shardLabel}" loading="lazy" decoding="async">
+                    <div class="shard-info-wrap">
+                      <span class="shard-type-title ${shardType}">${s.tau ? '<span class="tau-star" title="Tauforjado">★ TAUFORJADO</span> ' : ''}${shardLabel}</span>
+                      <span class="shard-text">${esc(s.stat)}</span>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }
+
+      // Helminth & Focus HTML
+      let helminthFocusHtml = '';
+      if (b.helminth || b.focus) {
+        helminthFocusHtml = `
+          <div class="wf-synergy-row">
+            ${b.helminth ? `
+              <div class="wf-synergy-chip helminth">
+                <span class="chip-badge">🧬 Helminto</span>
+                <div class="chip-content">
+                  <span class="chip-ability">${esc(b.helminth.ability)}</span>
+                  <span class="chip-replaces">Reemplaza: <b>${esc(b.helminth.replaces)}</b></span>
+                </div>
+              </div>` : ''}
+            ${b.focus ? `
+              <div class="wf-synergy-chip focus">
+                <span class="chip-badge">🌀 Escuela de Enfoque</span>
+                <div class="chip-content">
+                  <span class="chip-focus-name">${esc(b.focus)}</span>
+                </div>
+              </div>` : ''}
+          </div>`;
+      }
+
+      // Elementos & Incarnon HTML para Armas
+      let elementsHtml = '';
+      if (b.elements) {
+        elementsHtml = `
+          <div class="wf-synergy-row">
+            <div class="wf-synergy-chip elements">
+              <span class="chip-badge">🔥 Combinación Elemental & Estados</span>
+              <div class="chip-content">
+                <span class="chip-ability">${esc(b.elements)}</span>
+              </div>
+            </div>
+          </div>`;
+      }
+
+      let incarnonHtml = '';
+      if (b.incarnon && b.incarnon.length) {
+        incarnonHtml = `
+          <div class="wf-incarnon-box">
+            <div class="wf-synergy-title">🧬 Evoluciones Incarnon recomendadas:</div>
+            <div class="wf-incarnon-grid">
+              ${b.incarnon.map((evo) => `
+                <div class="incarnon-evo-pill">
+                  <span class="evo-diamond">◈</span>
+                  <span class="evo-text">${esc(evo)}</span>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }
+
+      // Video link / Creator credit (solo si es un video real verificado de YouTube)
+      const isRealVideo = b.videoUrl && (b.videoUrl.includes('watch?v=') || b.videoUrl.includes('youtu.be/'));
+      const videoBtn = isRealVideo ? `
+        <a class="btn btn-eduiy" target="_blank" rel="noopener" href="${esc(b.videoUrl)}">
+          <span class="yt-play-icon">▶</span> Guía en video por ${esc(b.author || 'eduiy16')} en YouTube ↗
+        </a>` : '';
+
+      // Ranuras superiores según el tipo de equipamiento (Aura / Postura / Exilus / Tennokai)
+      let topSlotsHtml = '';
+      if (x.slot === 'Primary' || x.slot === 'Secondary') {
+        topSlotsHtml = `
+          <div class="wf-top-slots-row is-weapon-top">
+            <div class="wf-slot-container exilus-container">
+              ${wfModSlot(b.exilus || (x.slot === 'Primary' ? 'Vigilante Supplies' : 'Lethal Momentum'), 'exilus', false, true)}
+            </div>
+          </div>`;
+      } else if (x.slot === 'Melee') {
+        topSlotsHtml = `
+          <div class="wf-top-slots-row">
+            <div class="wf-slot-container aura-container">
+              ${wfModSlot(b.stance || pickMeleeStance(x.name), 'stance', false, false)}
+            </div>
+            <div class="wf-slot-container exilus-container">
+              ${wfModSlot(b.exilus || "Discipline's Merit", 'tennokai', false, true)}
+            </div>
+          </div>`;
+      } else {
+        topSlotsHtml = `
+          <div class="wf-top-slots-row">
+            <div class="wf-slot-container aura-container">
+              ${wfModSlot(b.aura || 'Brief Respite', 'aura', true, false)}
+            </div>
+            <div class="wf-slot-container exilus-container">
+              ${wfModSlot(b.exilus || 'Primed Sure Footed', 'exilus', false, true)}
+            </div>
+          </div>`;
+      }
+
+      const tierBadgeHtml = officialMeta
+        ? `<span class="badge build-tier-badge" style="background:${OFFICIAL_TIER_COLORS[officialMeta.tier] || OFFICIAL_TIER_COLORS.B}" title="Ranking oficial de Digital Extremes para ${esc(officialMeta.matchedName)}: #${officialMeta.rank} en su categoría · Uso MR30+: ${officialMeta.mr30.toFixed(2)}% · Global: ${officialMeta.all.toFixed(2)}%${officialMeta.rivenPop ? ` · Riven Semanal Pop ${officialMeta.rivenPop}` : ''}">🏆 Tier ${esc(officialMeta.tier)} DE · #${officialMeta.rank}${officialMeta.mr30 > 0 ? ` (${officialMeta.mr30.toFixed(2)}% MR30+)` : ''}</span>`
+        : '';
+
+      const costBadgeHtml = buildCost.total > 0
+        ? `<span class="badge build-cost-badge" title="Costo estimado sumando precios en vivo de warframe.market de ${buildCost.pricedCount} mods y arcanos comerciables de esta build">💰 ~${fmt(buildCost.total)}p</span>`
+        : '';
+
+      const arcanesColHtml = renderArcanesColumn(
+        b.arcanes && b.arcanes.length ? b.arcanes : (x.slot === 'Melee' ? ['Melee Influence'] : x.slot === 'Secondary' ? ['Secondary Merciless'] : ['Primary Merciless']),
+        Boolean(x.slot)
+      );
+
+      // Registrar paneles de loadout para renderizado bajo demanda (evita cientos de imágenes ocultas en el DOM)
+      const lazyPanelsHtml = hasLoadout ? b.loadout.map((gear, idx) => {
+        const gKey = `${itemIdx}-${bIdx}-${idx}`;
+        lazyGearMap.set(gKey, { gear, nameEs });
+        return `<div class="wf-gear-panel" data-gear-id="gear-${idx}" data-gear-key="${esc(gKey)}"></div>`;
+      }).join('') : '';
+
+      return `<article class="card build build-showcase">
+        <header class="build-hero">
+          <div class="build-avatar-box">
+            ${img(catImg(x.name) || catImg(x.name + ' Prime'), 'build-avatar-img', x.name)}
+          </div>
+          <div class="build-title-area">
+            <div class="meta">
+              <span class="badge ${x.slot ? 'type' : 'ok'}">${x.slot ? esc(TYPE_ES[x.slot] || x.slot) : '⭐ Warframe Meta'}</span>
+              ${tierBadgeHtml}
+              ${costBadgeHtml}
+              ${isPrimeAvail ? `<span class="badge vault">Versión Prime disponible</span>` : ''}
+              <span class="badge ok">${esc(b.role)}</span>
+              ${b.author ? `<span class="badge eduiy-badge">Guía por ${esc(b.author)}</span>` : ''}
+              ${hasLoadout ? `<span class="badge tier-s" title="Incluye armas exaltadas, compañeros y stat-sticks">Kit Completo (${1 + b.loadout.length} Builds)</span>` : ''}
+            </div>
+            <h2>${esc(nameEs)}</h2>
+            <h4 class="build-name-tag">Configuración: <span>${esc(b.name)}</span></h4>
+          </div>
+        </header>
+
+        ${hasLoadout ? `
+          <div class="wf-kit-selector">
+            <div class="wf-kit-header">
+              <span class="wf-kit-title">🎒 EQUIPO COMPLETO DEL CONJUNTO (${1 + b.loadout.length} BUILDS):</span>
+              <span class="wf-kit-hint">Haz clic para ver la build detallada de cada componente:</span>
+            </div>
+            <div class="wf-kit-pills">
+              <button class="wf-kit-pill on" data-target="gear-main">
+                <span class="kit-icon">🛡️</span>
+                <div class="kit-info">
+                  <span class="kit-name">${esc(nameEs)}</span>
+                  <span class="kit-badge">Warframe Principal</span>
+                </div>
+              </button>
+              ${b.loadout.map((gear, idx) => `
+                <button class="wf-kit-pill" data-target="gear-${idx}">
+                  <span class="kit-icon">${gear.icon || '⚔️'}</span>
+                  <div class="kit-info">
+                    <span class="kit-name">${esc(gear.name)}</span>
+                    <span class="kit-badge">${esc(gear.type || 'Equipamiento')}</span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>` : ''}
+
+        <div class="build-body">
+          <!-- PANEL PRINCIPAL -->
+          <div class="wf-gear-panel active" data-gear-id="gear-main">
+            <div class="build-section-label">⚡ Arsenal de ${esc(nameEs)} — Pasa el cursor sobre la carta de cualquier mod para ampliarla y ver sus estadísticas oficiales</div>
+
+            <div class="wf-arsenal-board">
+              <div class="wf-mods-cluster">
+                ${topSlotsHtml}
+
+                <div class="wf-main-mods-grid">
+                  ${b.mods.slice(0, 8).map((modName) => wfModSlot(modName, 'normal')).join('')}
+                </div>
+              </div>
+
+              ${arcanesColHtml}
+            </div>
+
+            ${(helminthFocusHtml || shardsHtml || elementsHtml || incarnonHtml) ? `
+              <div class="wf-synergies-panel">
+                ${helminthFocusHtml}
+                ${elementsHtml}
+                ${incarnonHtml}
+                ${shardsHtml}
+              </div>` : ''}
+
+            <div class="build-strategy-box">
+              <h4>💡 ${x.slot ? 'Guía de Disparo & Mecánicas' : 'Estrategia de Combate & Rotación Endgame'}${b.author ? ` (${esc(b.author)})` : ''}</h4>
+              <p>${esc(b.notes)}</p>
+            </div>
+          </div>
+
+          ${lazyPanelsHtml}
+        </div>
+
+        <footer>
+          ${videoBtn}
+          <a class="btn ghost" target="_blank" rel="noopener" href="${overframeSearch(x.name)}">Ver más variantes en Overframe ↗</a>
+          <a class="btn ghost" target="_blank" rel="noopener" href="${esc(wikiLink(x.name))}">Wiki Oficial ↗</a>
+        </footer>
+      </article>`;
+    }).join('');
+  }
+
+  function renderLoadMoreBar(shownCount, totalCount) {
+    if (shownCount >= totalCount) return '';
+    const remaining = totalCount - shownCount;
+    const nextStep = Math.min(8, remaining);
+    return `
+      <div class="mods-load-more-wrap builds-load-more-wrap" id="builds-load-more-wrap">
+        <button class="btn" id="btn-builds-more">➕ Mostrar ${nextStep} builds más (${remaining} restantes)</button>
+        ${remaining > 8 ? `<button class="btn ghost" id="btn-builds-all">Ver todas (${totalCount})</button>` : ''}
       </div>`;
   }
 
@@ -986,272 +1230,69 @@ export function builds(root) {
       });
     }
 
-    const cards = list.map((x) => {
-      const bs = x.builds || [x];
-      const nameEs = t(x.name, x.name);
-      const isPrimeAvail = !x.slot && D.cat[x.name + ' Prime'] ? x.name + ' Prime' : null;
-      const officialMeta = getOfficialMetaForBuild(x.name, x.slot);
-      return bs.map((b) => {
-        const hasLoadout = b.loadout && b.loadout.length > 0;
-        const buildCost = calcBuildCost(b, x.slot);
-        // Shards HTML con imágenes oficiales del juego
-        let shardsHtml = '';
-        if (b.shards && b.shards.length) {
-          shardsHtml = `
-            <div class="wf-shards-wrapper">
-              <div class="wf-synergy-title">💎 Fragmentos de Arconte recomendados (5 ranuras):</div>
-              <div class="wf-shards-grid">
-                ${b.shards.map((s) => {
-                  const shardType = (s.type || 'crimson').toLowerCase();
-                  const shardImgSrc = `/img/shards/${s.tau ? 'tauforged_' : ''}${shardType}.png`;
-                  const shardLabel = SHARD_NAMES_ES[shardType] || shardType;
-                  return `
-                    <div class="shard-chip ${shardType}" title="${s.tau ? 'Tauforjado: ' : ''}${esc(s.stat)}">
-                      <img class="shard-img-icon" src="${shardImgSrc}" alt="${shardLabel}" loading="lazy">
-                      <div class="shard-info-wrap">
-                        <span class="shard-type-title ${shardType}">${s.tau ? '<span class="tau-star" title="Tauforjado">★ TAUFORJADO</span> ' : ''}${shardLabel}</span>
-                        <span class="shard-text">${esc(s.stat)}</span>
-                      </div>
-                    </div>`;
-                }).join('')}
-              </div>
-            </div>`;
-        }
+    lastFilteredList = list;
+    lazyGearMap.clear();
 
-        // Helminth & Focus HTML
-        let helminthFocusHtml = '';
-        if (b.helminth || b.focus) {
-          helminthFocusHtml = `
-            <div class="wf-synergy-row">
-              ${b.helminth ? `
-                <div class="wf-synergy-chip helminth">
-                  <span class="chip-badge">🧬 Helminto</span>
-                  <div class="chip-content">
-                    <span class="chip-ability">${esc(b.helminth.ability)}</span>
-                    <span class="chip-replaces">Reemplaza: <b>${esc(b.helminth.replaces)}</b></span>
-                  </div>
-                </div>` : ''}
-              ${b.focus ? `
-                <div class="wf-synergy-chip focus">
-                  <span class="chip-badge">🌀 Escuela de Enfoque</span>
-                  <div class="chip-content">
-                    <span class="chip-focus-name">${esc(b.focus)}</span>
-                  </div>
-                </div>` : ''}
-            </div>`;
-        }
+    const shown = list.slice(0, S.limit);
+    const cards = shown.map((x, idx) => renderBuildCardItem(x, idx)).join('');
 
-        // Elementos & Incarnon HTML para Armas
-        let elementsHtml = '';
-        if (b.elements) {
-          elementsHtml = `
-            <div class="wf-synergy-row">
-              <div class="wf-synergy-chip elements">
-                <span class="chip-badge">🔥 Combinación Elemental & Estados</span>
-                <div class="chip-content">
-                  <span class="chip-ability">${esc(b.elements)}</span>
-                </div>
-              </div>
-            </div>`;
-        }
-
-        let incarnonHtml = '';
-        if (b.incarnon && b.incarnon.length) {
-          incarnonHtml = `
-            <div class="wf-incarnon-box">
-              <div class="wf-synergy-title">🧬 Evoluciones Incarnon recomendadas:</div>
-              <div class="wf-incarnon-grid">
-                ${b.incarnon.map((evo) => `
-                  <div class="incarnon-evo-pill">
-                    <span class="evo-diamond">◈</span>
-                    <span class="evo-text">${esc(evo)}</span>
-                  </div>`).join('')}
-              </div>
-            </div>`;
-        }
-
-        // Video link / Creator credit (solo si es un video real verificado de YouTube)
-        const isRealVideo = b.videoUrl && (b.videoUrl.includes('watch?v=') || b.videoUrl.includes('youtu.be/'));
-        const videoBtn = isRealVideo ? `
-          <a class="btn btn-eduiy" target="_blank" rel="noopener" href="${esc(b.videoUrl)}">
-            <span class="yt-play-icon">▶</span> Guía en video por ${esc(b.author || 'eduiy16')} en YouTube ↗
-          </a>` : '';
-
-        // Ranuras superiores según el tipo de equipamiento (Aura / Postura / Exilus / Tennokai)
-        let topSlotsHtml = '';
-        if (x.slot === 'Primary' || x.slot === 'Secondary') {
-          topSlotsHtml = `
-            <div class="wf-top-slots-row is-weapon-top">
-              <div class="wf-slot-container exilus-container">
-                ${wfModSlot(b.exilus || (x.slot === 'Primary' ? 'Vigilante Supplies' : 'Lethal Momentum'), 'exilus', false, true)}
-              </div>
-            </div>`;
-        } else if (x.slot === 'Melee') {
-          topSlotsHtml = `
-            <div class="wf-top-slots-row">
-              <div class="wf-slot-container aura-container">
-                ${wfModSlot(b.stance || pickMeleeStance(x.name), 'stance', false, false)}
-              </div>
-              <div class="wf-slot-container exilus-container">
-                ${wfModSlot(b.exilus || "Discipline's Merit", 'tennokai', false, true)}
-              </div>
-            </div>`;
-        } else {
-          topSlotsHtml = `
-            <div class="wf-top-slots-row">
-              <div class="wf-slot-container aura-container">
-                ${wfModSlot(b.aura || 'Brief Respite', 'aura', true, false)}
-              </div>
-              <div class="wf-slot-container exilus-container">
-                ${wfModSlot(b.exilus || 'Primed Sure Footed', 'exilus', false, true)}
-              </div>
-            </div>`;
-        }
-
-        const tierBadgeHtml = officialMeta
-          ? `<span class="badge build-tier-badge" style="background:${OFFICIAL_TIER_COLORS[officialMeta.tier] || OFFICIAL_TIER_COLORS.B}" title="Ranking oficial de Digital Extremes para ${esc(officialMeta.matchedName)}: #${officialMeta.rank} en su categoría · Uso MR30+: ${officialMeta.mr30.toFixed(2)}% · Global: ${officialMeta.all.toFixed(2)}%${officialMeta.rivenPop ? ` · Riven Semanal Pop ${officialMeta.rivenPop}` : ''}">🏆 Tier ${esc(officialMeta.tier)} DE · #${officialMeta.rank}${officialMeta.mr30 > 0 ? ` (${officialMeta.mr30.toFixed(2)}% MR30+)` : ''}</span>`
-          : '';
-
-        const costBadgeHtml = buildCost.total > 0
-          ? `<span class="badge build-cost-badge" title="Costo estimado sumando precios en vivo de warframe.market de ${buildCost.pricedCount} mods y arcanos comerciables de esta build">💰 ~${fmt(buildCost.total)}p</span>`
-          : '';
-
-        const arcanesColHtml = renderArcanesColumn(
-          b.arcanes && b.arcanes.length ? b.arcanes : (x.slot === 'Melee' ? ['Melee Influence'] : x.slot === 'Secondary' ? ['Secondary Merciless'] : ['Primary Merciless']),
-          Boolean(x.slot)
-        );
-
-        return `<article class="card build build-showcase">
-          <header class="build-hero">
-            <div class="build-avatar-box">
-              ${img(catImg(x.name) || catImg(x.name + ' Prime'), 'build-avatar-img', x.name)}
-            </div>
-            <div class="build-title-area">
-              <div class="meta">
-                <span class="badge ${x.slot ? 'type' : 'ok'}">${x.slot ? esc(TYPE_ES[x.slot] || x.slot) : '⭐ Warframe Meta'}</span>
-                ${tierBadgeHtml}
-                ${costBadgeHtml}
-                ${isPrimeAvail ? `<span class="badge vault">Versión Prime disponible</span>` : ''}
-                <span class="badge ok">${esc(b.role)}</span>
-                ${b.author ? `<span class="badge eduiy-badge">Guía por ${esc(b.author)}</span>` : ''}
-                ${hasLoadout ? `<span class="badge tier-s" title="Incluye armas exaltadas, compañeros y stat-sticks">Kit Completo (${1 + b.loadout.length} Builds)</span>` : ''}
-              </div>
-              <h2>${esc(nameEs)}</h2>
-              <h4 class="build-name-tag">Configuración: <span>${esc(b.name)}</span></h4>
-            </div>
-          </header>
-
-          ${hasLoadout ? `
-            <div class="wf-kit-selector">
-              <div class="wf-kit-header">
-                <span class="wf-kit-title">🎒 EQUIPO COMPLETO DEL CONJUNTO (${1 + b.loadout.length} BUILDS):</span>
-                <span class="wf-kit-hint">Haz clic para ver la build detallada de cada componente:</span>
-              </div>
-              <div class="wf-kit-pills">
-                <button class="wf-kit-pill on" data-target="gear-main">
-                  <span class="kit-icon">🛡️</span>
-                  <div class="kit-info">
-                    <span class="kit-name">${esc(nameEs)}</span>
-                    <span class="kit-badge">Warframe Principal</span>
-                  </div>
-                </button>
-                ${b.loadout.map((gear, idx) => `
-                  <button class="wf-kit-pill" data-target="gear-${idx}">
-                    <span class="kit-icon">${gear.icon || '⚔️'}</span>
-                    <div class="kit-info">
-                      <span class="kit-name">${esc(gear.name)}</span>
-                      <span class="kit-badge">${esc(gear.type || 'Equipamiento')}</span>
-                    </div>
-                  </button>
-                `).join('')}
-              </div>
-            </div>` : ''}
-
-          <div class="build-body">
-            <!-- PANEL PRINCIPAL -->
-            <div class="wf-gear-panel active" data-gear-id="gear-main">
-              <div class="build-section-label">⚡ Arsenal de ${esc(nameEs)} — Pasa el cursor sobre la carta de cualquier mod para ampliarla y ver sus estadísticas oficiales</div>
-
-              <div class="wf-arsenal-board">
-                <!-- Clúster de Mods: Aura/Postura + Exilus/Tennokai arriba, 2 filas de 4 mods abajo -->
-                <div class="wf-mods-cluster">
-                  ${topSlotsHtml}
-
-                  <div class="wf-main-mods-grid">
-                    ${b.mods.slice(0, 8).map((modName) => wfModSlot(modName, 'normal')).join('')}
-                  </div>
-                </div>
-
-                <!-- Columna de Arcanos a la derecha (2 ranuras Warframe / 1 ranura + alternativa Arma) -->
-                ${arcanesColHtml}
-              </div>
-
-              <!-- Panel de Sinergias Avanzadas (Helminto, Enfoque, Elementos, Incarnon y Fragmentos) -->
-              ${(helminthFocusHtml || shardsHtml || elementsHtml || incarnonHtml) ? `
-                <div class="wf-synergies-panel">
-                  ${helminthFocusHtml}
-                  ${elementsHtml}
-                  ${incarnonHtml}
-                  ${shardsHtml}
-                </div>` : ''}
-
-              <div class="build-strategy-box">
-                <h4>💡 ${x.slot ? 'Guía de Disparo & Mecánicas' : 'Estrategia de Combate & Rotación Endgame'}${b.author ? ` (${esc(b.author)})` : ''}</h4>
-                <p>${esc(b.notes)}</p>
-              </div>
-            </div>
-
-            <!-- PANELES DE EQUIPAMIENTO ADICIONAL (SI TIENE LOADOUT) -->
-            ${hasLoadout ? b.loadout.map((gear, idx) => `
-              <div class="wf-gear-panel" data-gear-id="gear-${idx}">
-                <div class="wf-gear-panel-header">
-                  <div class="gear-header-left">
-                    <span class="gear-header-icon">${gear.icon || '⚔️'}</span>
-                    <div>
-                      <h3>${esc(gear.name)}</h3>
-                      <span class="gear-sub-type">${esc(gear.type || 'Equipamiento')}</span>
-                    </div>
-                  </div>
-                  ${gear.elements ? `
-                    <div class="wf-synergy-chip elements compact">
-                      <span class="chip-badge">🔥 Elementos</span>
-                      <span class="chip-ability">${esc(gear.elements)}</span>
-                    </div>` : ''}
-                </div>
-
-                <div class="build-section-label">⚡ Arsenal de ${esc(gear.name)} — Pasa el cursor sobre la carta de cualquier mod para ampliarla</div>
-
-                ${renderGearArsenalBoard(gear, nameEs)}
-              </div>
-            `).join('') : ''}
-          </div>
-
-          <footer>
-            ${videoBtn}
-            <a class="btn ghost" target="_blank" rel="noopener" href="${overframeSearch(x.name)}">Ver más variantes en Overframe ↗</a>
-            <a class="btn ghost" target="_blank" rel="noopener" href="${esc(wikiLink(x.name))}">Wiki Oficial ↗</a>
-          </footer>
-        </article>`;
-      }).join('');
-    }).join('');
+    const summaryBar = list.length ? `
+      <div class="prime-summary-line">
+        <span class="muted small">Mostrando <b>${shown.length}</b> de <b>${list.length}</b> builds ${S.tab === 'frames' ? 'de Warframes' : 'de Armas'} · Carga progresiva activa para un scroll fluido</span>
+      </div>` : '';
 
     const extraInfo = S.tab === 'weapons' && !q ? `
-      <div class="notice" style="margin-bottom:18px">
-        💡 <b>Catálogo Meta Actualizado:</b> Mostrando las <b>${WEAPON_BUILDS.length} armas top</b> curadas y cruzadas en vivo con el <b>Ranking Oficial de Digital Extremes</b> (incluyendo <i>Okina Prime</i>, <i>Sancti Magistar</i>, <i>Latron Prime</i>, <i>Furis</i>, <i>Hate</i>, <i>Xoris</i>, <i>Tenet Cycron</i> y <i>Dual Coda Torxica</i>). También puedes buscar cualquiera de las +600 armas de Warframe arriba para generar su build optimizada al instante.
+      <div class="notice" style="margin-bottom:14px">
+        💡 <b>Catálogo Meta Actualizado:</b> Mostrando las <b>${WEAPON_BUILDS.length} armas top</b> curadas y cruzadas en vivo con el <b>Ranking Oficial de Digital Extremes</b>. También puedes buscar cualquiera de las +600 armas de Warframe arriba para generar su build optimizada al instante.
       </div>` : '';
 
     const extra = q && !list.length ? `<div class="notice">No se encontró ningún arma o Warframe para “${esc(S.q)}”. <a target="_blank" rel="noopener" href="${overframeSearch(S.q)}">Buscar en Overframe ↗</a></div>` : '';
-    $('.results', root).innerHTML = extraInfo + extra + `<div class="builds-container">${cards}</div>`;
+    $('.results', root).innerHTML = extraInfo + summaryBar + extra + `<div class="builds-container" id="builds-container">${cards}</div>` + renderLoadMoreBar(shown.length, list.length);
   }
 
-  root.addEventListener('input', debounce((e) => { if (e.target.dataset.k) { S.q = e.target.value; draw(); } }, 150));
+  function appendMoreBuilds(count) {
+    const container = $('#builds-container', root);
+    if (!container) {
+      S.limit += count;
+      draw();
+      return;
+    }
+    const prevCount = Math.min(S.limit, lastFilteredList.length);
+    S.limit = Math.min(lastFilteredList.length, S.limit + count);
+    const nextSlice = lastFilteredList.slice(prevCount, S.limit);
+    if (nextSlice.length) {
+      const html = nextSlice.map((x, i) => renderBuildCardItem(x, prevCount + i)).join('');
+      container.insertAdjacentHTML('beforeend', html);
+    }
+    const summaryEl = $('.prime-summary-line .muted', root);
+    if (summaryEl) {
+      summaryEl.innerHTML = `Mostrando <b>${S.limit}</b> de <b>${lastFilteredList.length}</b> builds ${S.tab === 'frames' ? 'de Warframes' : 'de Armas'} · Carga progresiva activa para un scroll fluido`;
+    }
+    const oldBar = $('#builds-load-more-wrap', root);
+    if (oldBar) {
+      const nextBar = renderLoadMoreBar(S.limit, lastFilteredList.length);
+      if (nextBar) oldBar.outerHTML = nextBar;
+      else oldBar.remove();
+    }
+  }
+
+  root.addEventListener('input', debounce((e) => { if (e.target.dataset.k) { S.q = e.target.value; S.limit = 8; draw(); } }, 150));
   root.addEventListener('change', (e) => {
     if (e.target.id === 'builds-sort') {
       S.sort = e.target.value;
+      S.limit = 8;
       draw();
     }
   });
   root.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-builds-more')) {
+      appendMoreBuilds(8);
+      return;
+    }
+    if (e.target.closest('#btn-builds-all')) {
+      appendMoreBuilds(lastFilteredList.length);
+      return;
+    }
     const pill = e.target.closest('.wf-kit-pill');
     if (pill) {
       const card = pill.closest('.build-showcase');
@@ -1259,13 +1300,39 @@ export function builds(root) {
       const targetId = pill.dataset.target;
       card.querySelectorAll('.wf-kit-pill').forEach((p) => p.classList.toggle('on', p === pill));
       card.querySelectorAll('.wf-gear-panel').forEach((panel) => {
-        panel.classList.toggle('active', panel.dataset.gearId === targetId);
+        const isTarget = panel.dataset.gearId === targetId;
+        if (isTarget && panel.dataset.gearKey && !panel.dataset.gearLoaded) {
+          const entry = lazyGearMap.get(panel.dataset.gearKey);
+          if (entry) {
+            const { gear, nameEs } = entry;
+            panel.innerHTML = `
+              <div class="wf-gear-panel-header">
+                <div class="gear-header-left">
+                  <span class="gear-header-icon">${gear.icon || '⚔️'}</span>
+                  <div>
+                    <h3>${esc(gear.name)}</h3>
+                    <span class="gear-sub-type">${esc(gear.type || 'Equipamiento')}</span>
+                  </div>
+                </div>
+                ${gear.elements ? `
+                  <div class="wf-synergy-chip elements compact">
+                    <span class="chip-badge">🔥 Elementos</span>
+                    <span class="chip-ability">${esc(gear.elements)}</span>
+                  </div>` : ''}
+              </div>
+              <div class="build-section-label">⚡ Arsenal de ${esc(gear.name)} — Pasa el cursor sobre la carta de cualquier mod para ampliarla</div>
+              ${renderGearArsenalBoard(gear, nameEs)}`;
+            panel.dataset.gearLoaded = '1';
+          }
+        }
+        panel.classList.toggle('active', isTarget);
       });
       return;
     }
     const slotBtn = e.target.closest('#builds-slot-seg button');
     if (slotBtn) {
       S.weaponSlot = slotBtn.dataset.slot;
+      S.limit = 8;
       $$('#builds-slot-seg button', root).forEach((x) => x.classList.toggle('on', x === slotBtn));
       draw();
       return;
@@ -1273,14 +1340,18 @@ export function builds(root) {
     const b = e.target.closest('#builds-tab-seg button');
     if (!b) return;
     S.tab = b.dataset.v;
+    S.limit = 8;
     $$('#builds-tab-seg button', root).forEach((x) => x.classList.toggle('on', x === b));
     draw();
   });
 
+  const hadLiveBefore = Boolean(buildsLiveModsMap && officialTiersCache);
   draw();
-  hydrateBuildsLiveData().then(() => {
-    if (document.body.contains(root)) draw();
-  });
+  if (!hadLiveBefore) {
+    hydrateBuildsLiveData().then(() => {
+      if (document.body.contains(root)) draw();
+    });
+  }
   return draw;
 }
 

@@ -20,7 +20,7 @@ function priceStatus() {
 
 // ========================= PRIME SETS / PARTES =========================
 export function primes(root) {
-  const S = { tab: 'sets', type: 'all', vault: 'all', q: '', sort: 'price' };
+  const S = { tab: 'sets', type: 'all', vault: 'all', q: '', sort: 'price', limit: 36 };
   root.innerHTML = `
     <section class="page-head prime-head-v2">
       <div class="prime-head-top">
@@ -184,9 +184,12 @@ export function primes(root) {
         }
         return (setPrice(b) ?? partsSum(b)) - (setPrice(a) ?? partsSum(a));
       });
-      res.innerHTML = `<div class="prime-summary-line"><span class="muted small">Mostrando <b>${Math.min(list.length, 80)}</b> de <b>${list.length}</b> sets Prime · Toca cualquier precio para abrir las órdenes en vivo de warframe.market</span></div>
-        <div class="grid cards prime-grid-v2">${list.slice(0, 80).map((s, idx) => setCard(s, idx + 1)).join('')}</div>
-        ${list.length > 80 ? '<p class="muted center" style="margin-top:14px;">Mostrando los primeros 80 resultados — usa el buscador para encontrar un set específico.</p>' : ''}`;
+      const shownSets = list.slice(0, S.limit);
+      const moreSetsBtn = list.length > S.limit
+        ? `<div class="mods-load-more-wrap"><button class="btn ghost" id="btn-primes-more">Mostrar más sets Prime (+36 · quedan ${fmt(list.length - S.limit)})</button></div>`
+        : '';
+      res.innerHTML = `<div class="prime-summary-line"><span class="muted small">Mostrando <b>${shownSets.length}</b> de <b>${list.length}</b> sets Prime · Toca cualquier precio para abrir las órdenes en vivo de warframe.market</span></div>
+        <div class="grid cards prime-grid-v2">${shownSets.map((s, idx) => setCard(s, idx + 1)).join('')}</div>${moreSetsBtn}`;
     } else {
       let parts = [];
       for (const s of list) for (const p of s.parts) parts.push({ s, p, pr: price(p.slug), vol: partVol(p), yvol: P.prices[p.slug]?.yvol || 0 });
@@ -287,9 +290,14 @@ export function primes(root) {
     </article>`;
   }
 
-  root.addEventListener('input', debounce((e) => { const k = e.target.dataset.k; if (k) { S[k] = e.target.value; draw(); } }, 150));
-  root.addEventListener('change', (e) => { const k = e.target.dataset.k; if (k && e.target.tagName === 'SELECT') { S[k] = e.target.value; draw(); } });
+  root.addEventListener('input', debounce((e) => { const k = e.target.dataset.k; if (k) { S[k] = e.target.value; S.limit = 36; draw(); } }, 150));
+  root.addEventListener('change', (e) => { const k = e.target.dataset.k; if (k && e.target.tagName === 'SELECT') { S[k] = e.target.value; S.limit = 36; draw(); } });
   root.addEventListener('click', async (e) => {
+    if (e.target.closest('#btn-primes-more')) {
+      S.limit += 36;
+      draw();
+      return;
+    }
     const refBtn = e.target.closest('#btn-refresh-primes');
     if (refBtn && P.reloadPrices) {
       refBtn.disabled = true;
@@ -302,6 +310,7 @@ export function primes(root) {
     const b = e.target.closest('.seg button');
     if (!b) return;
     S[b.parentElement.dataset.k] = b.dataset.v;
+    S.limit = 36;
     $$('button', b.parentElement).forEach((x) => x.classList.toggle('on', x === b));
     draw();
   });
@@ -314,7 +323,7 @@ let liveArcanesCache = null;
 let liveArcanesPrices = {};
 
 export function arcanes(root) {
-  const S = { q: '', type: 'all', rarity: 'all', sort: 'price' };
+  const S = { q: '', type: 'all', rarity: 'all', sort: 'price', limit: 48 };
   let allArcanes = liveArcanesCache?.arcanes || (D.arcanes || []);
   let liveMeta = liveArcanesCache?.meta || null;
   let loading = !liveArcanesCache;
@@ -453,9 +462,14 @@ export function arcanes(root) {
       return pb - pa || arcaneNameEs(a).localeCompare(arcaneNameEs(b), 'es');
     });
 
+    const shownArcs = list.slice(0, S.limit);
+    const moreArcsBtn = list.length > S.limit
+      ? `<div class="mods-load-more-wrap"><button class="btn ghost" id="btn-arcanes-more">Mostrar más arcanos (+48 · quedan ${fmt(list.length - S.limit)})</button></div>`
+      : '';
+
     $('.results', root).innerHTML = `
-      <div class="prime-summary-line"><span class="muted small">Mostrando <b>${Math.min(list.length, 180)}</b> de <b>${fmt(list.length)}</b> arcanos oficiales</span></div>
-      <div class="grid cards">${list.slice(0, 180).map((a) => {
+      <div class="prime-summary-line"><span class="muted small">Mostrando <b>${shownArcs.length}</b> de <b>${fmt(list.length)}</b> arcanos oficiales</span></div>
+      <div class="grid cards">${shownArcs.map((a) => {
         const nameEs = arcaneNameEs(a);
         const showEn = nameEs.toLowerCase() !== a.name.toLowerCase();
         const lv = a.slug ? liveArcanesPrices[a.slug] : null;
@@ -482,13 +496,18 @@ export function arcanes(root) {
           <h4>Dónde conseguirlo</h4>
           ${(a.drops || []).length ? `<ul class="srcs">${a.drops.slice(0, 4).map((d) => `<li><span class="k">☠️</span><span class="w">${esc(translateLocation(d.l))}</span>${d.c != null ? `<span class="c">${chance(d.c)}</span>` : ''}</li>`).join('')}</ul>` : '<p class="muted small">Sin tabla de drop directa (se compra con Vosfor en Necralisk, sindicatos o eventos). Ver wiki.</p>'}
         </article>`;
-      }).join('')}</div>`;
+      }).join('')}</div>${moreArcsBtn}`;
   }
 
   populateTypes();
-  root.addEventListener('input', debounce((e) => { const k = e.target.dataset.k; if (k) { S[k] = e.target.value; draw(); } }, 150));
-  root.addEventListener('change', (e) => { const k = e.target.dataset.k; if (k && e.target.tagName === 'SELECT') { S[k] = e.target.value; draw(); } });
+  root.addEventListener('input', debounce((e) => { const k = e.target.dataset.k; if (k) { S[k] = e.target.value; S.limit = 48; draw(); } }, 150));
+  root.addEventListener('change', (e) => { const k = e.target.dataset.k; if (k && e.target.tagName === 'SELECT') { S[k] = e.target.value; S.limit = 48; draw(); } });
   root.addEventListener('click', (e) => {
+    if (e.target.closest('#btn-arcanes-more')) {
+      S.limit += 48;
+      draw();
+      return;
+    }
     if (e.target.closest('#btn-refresh-arcanes')) loadLiveArcanes(true);
   });
   draw();
@@ -675,7 +694,7 @@ export function mods(root) {
     } else if (fb1) {
       onErr = `if(!this.dataset.f1){this.dataset.f1=1;this.src='${esc(fb1)}'}else{this.style.visibility='hidden'}`;
     }
-    return `<img class="${cls}" src="${esc(primary)}" alt="${esc(m.es || m.name)}" loading="lazy" referrerpolicy="no-referrer" onerror="${onErr}">`;
+    return `<img class="${cls}" src="${esc(primary)}" alt="${esc(m.es || m.name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="${onErr}">`;
   }
 
   function renderModDrops(m, maxItems = 2) {
