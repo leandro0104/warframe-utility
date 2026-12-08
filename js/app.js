@@ -1,9 +1,9 @@
 import { $, D, P } from './util.js';
 import './ui.js';
-import * as V1 from './views1.js?v=27.9';
+import * as V1 from './views1.js?v=28.0';
 import * as V2 from './views2.js?v=27.6';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=26.4';
-import { tennoToolsMainView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=27.8';
+import { notificationsView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=28.0';
 
 // Limpieza de caché de tema previo
 try {
@@ -15,8 +15,7 @@ const ROUTES = {
   '': V1.home,
   primes: V1.primes,
   status: worldStateView,
-  tools: tennoToolsMainView,
-  mastery: (root) => tennoToolsMainView(root, 'mastery'),
+  alerts: notificationsView,
   arcanes: V1.arcanes,
   mods: V1.mods,
   tiers: V2.tiers,

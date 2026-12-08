@@ -1051,20 +1051,16 @@ export function drawHomeTwitchDrops(el, ws) {
 
 export function home(root) {
   const cards = [
-    ['#/tools?tab=relics', '⚡', 'Selector de Fisuras', 'Decide qué recompensa elegir en 15 segundos'],
     ['#/primes', '💎', 'Partes Prime', 'Nombres en español, reliquias y precios'],
     ['#/status', '⚡', 'Estado en Vivo', 'Fisuras, Baro Ki\'Teer, ciclos y camino de acero'],
-    ['#/farm', '📍', 'Dónde farmear', 'Células Orokin (+35% Gabii) y Sectores Oscuros'],
-    ['#/tools?tab=ducats', '🪙', 'Ducados vs Platino', 'Optimiza tus ventas de Baro Ki\'Teer'],
-    ['#/tools?tab=mastery', '📋', 'Rastreador de Maestría', 'Calcula tu MR y armas fáciles de craftear'],
+    ['#/farm', '📍', 'Dónde farmear', 'Recursos oficiales (Duviri, 1999, Sanctum) y Sectores Oscuros'],
     ['#/plat', '💰', 'Platino Rápido', 'Rutas de farmeo y venta de piezas'],
-    ['#/tools?tab=trade', '💬', 'Generador /trade', 'Mensajes con corchetes oficiales para el chat'],
-    ['#/tiers', '🏆', 'Tier lists', 'Warframes Prime, Cedo Prime, Bassocyst, etc.'],
-    ['#/arcanes', '🔮', 'Arcanos', 'Drops, jefes y valor en platino'],
-    ['#/mods', '🪙', 'Mods valiosos', 'Los mods más cotizados del mercado'],
-    ['#/rivens', '🌀', 'Rivens (Agrietados)', 'Mejores stats, negativos y precios'],
+    ['#/tiers', '🏆', 'Tier lists', 'Rankings oficiales de Digital Extremes (MR 30+ y Rivens)'],
+    ['#/arcanes', '🔮', 'Arcanos', 'Efectos en español, dónde conseguirlos y valor en platino'],
+    ['#/mods', '🪙', 'Mods valiosos', 'Catálogo oficial de mods con cartas HD y precios'],
+    ['#/rivens', '🌀', 'Rivens (Agrietados)', 'Mejores stats, negativos y precios reales del mercado'],
     ['#/warframes', '🛡️', 'Conseguir Warframes', 'Probabilidad de piezas y reliquias'],
-    ['#/builds', '🛠️', 'Builds', 'Top configuraciones de Warframe y arma'],
+    ['#/builds', '🛠️', 'Builds', 'Top configuraciones de Warframe y arma en vivo'],
   ];
   root.innerHTML = `
     <section class="hero"><h1>WARFRAME <span>UTILITY</span></h1><p>Herramienta en español para Tenno: precios en vivo de warframe.market, tablas de drop oficiales, estado del mundo en tiempo real (Fisuras/Baro) y guías de farmeo.</p></section>
