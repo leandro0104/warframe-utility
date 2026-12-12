@@ -1,5 +1,5 @@
 import { $, $$, esc, D, P, img, imgM, imgC, fmt, plat, platBtn, price, chance, rar, slugImg, modImg, debounce, norm, t } from './util.js';
-import { formatCountdown } from './viewStatus.js';
+import { formatCountdown } from './viewStatus.js?v=28.5';
 
 // ============================================================================
 // 1. SISTEMA DE NOTIFICACIONES WEB (SONIDO EXCLUSIVO PARA CASCADA DEL VACÍO SP)

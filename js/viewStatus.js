@@ -202,13 +202,27 @@ export function getTwitchStreamAlerts(state) {
 export function getTwitchDropsSchedule(state, nowMs = Date.now()) {
   const alerts = getTwitchStreamAlerts(state);
 
-  // Separar anuncios de campaña (sin fecha de inicio exacta) vs transmisiones específicas con `activation`
-  const apiCampaigns = alerts.filter((a) => !a.activation && a.expiry);
+  // Clasificar estrictamente qué es una TRANSMISIÓN REAL (<= 8h) vs una CAMPAÑA prolongada (ej. 14 días de badges/drops)
+  const isRealLiveStreamAlert = (a) => {
+    if (!a || !a.activation) return false;
+    const msg = `${a.message || ''} ${a.translations?.es || ''} ${a.link || ''}`;
+    const isCampaignText = /\b(campaign|campa[ñn]a|chat badge|badge|insignia|giveaway|sorteo|contest|concurso)\b/i.test(msg);
+    const startMs = new Date(a.activation).getTime();
+    const endMs = a.expiry ? new Date(a.expiry).getTime() : startMs + 2 * 3600000;
+    const durationMs = endMs - startMs;
+    // Una transmisión real dura como máximo ~8 horas (nunca días enteros)
+    if (!Number.isFinite(startMs) || durationMs <= 0 || durationMs > 8 * 3600000) return false;
+    if (a.stream === true) return true;
+    if (isCampaignText) return false;
+    return /\b(devstream|prime time|emisi[oó]n tenno|devshort|tennolive|livestream)\b/i.test(msg);
+  };
+
+  const apiStreamAlerts = alerts.filter(isRealLiveStreamAlert);
+  const apiCampaigns = alerts.filter((a) => !isRealLiveStreamAlert(a) && (!a.expiry || new Date(a.expiry).getTime() > nowMs));
   const primaryCampaign = apiCampaigns[0] || alerts.find((a) => a.link) || null;
   const forumLink = primaryCampaign?.link || alerts.find((a) => a.link)?.link || '';
 
-  const apiStreams = alerts
-    .filter((a) => !!a.activation)
+  const apiStreams = apiStreamAlerts
     .map((a) => {
       const startMs = new Date(a.activation).getTime();
       const endMs = a.expiry ? new Date(a.expiry).getTime() : startMs + 2 * 3600000;

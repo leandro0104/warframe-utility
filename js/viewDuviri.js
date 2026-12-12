@@ -1,6 +1,6 @@
 // Vista interactiva del Mapa Oficial de Duviri (Cuevas, Recursos, Islas por Espiral en Vivo)
 import { $, $$, esc, fmt, norm } from './util.js';
-import { fetchWorldState, formatCountdown } from './viewStatus.js?v=26.4';
+import { fetchWorldState, formatCountdown } from './viewStatus.js?v=28.5';
 
 let duviriMapCache = null;
 

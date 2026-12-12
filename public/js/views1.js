@@ -1,6 +1,6 @@
 import { $, $$, esc, D, P, img, imgM, imgC, fmt, plat, platBtn, price, chance, rar, slugImg, srcList, modImg, debounce, norm, t } from './util.js';
 import { TYPE_ES, translateLocation } from './lang.js';
-import { formatCountdown, fetchWorldState, translateStreamTitle, getTwitchDropsSchedule, formatChileDateTime, formatChileTimeRange } from './viewStatus.js?v=26.4';
+import { formatCountdown, fetchWorldState, translateStreamTitle, getTwitchDropsSchedule, formatChileDateTime, formatChileTimeRange } from './viewStatus.js?v=28.5';
 
 const relicChip = (r) => `<button class="chip relic ${r.rar?.toLowerCase()}" data-act="relic" data-relic="${esc(r.id)}" title="${esc(r.id)} · ${esc(r.rar)} · ${chance(r.ch)}${r.av ? '' : ' · vaulted'}">${esc(r.id)}<small>${chance(r.ch)}</small></button>`;
 
@@ -1096,7 +1096,9 @@ export function home(root) {
   const initialTwitchBox = $('#home-twitch-highlight', root);
   if (initialTwitchBox) drawHomeTwitchDrops(initialTwitchBox, null);
 
+  let latestHomeWs = null;
   fetchWorldState().then((ws) => {
+    latestHomeWs = ws;
     const box = $('#home-cascade-highlight', root);
     if (box && ws) drawHomeCascade(box, ws);
     const twitchBox = $('#home-twitch-highlight', root);
@@ -1105,10 +1107,21 @@ export function home(root) {
 
   const homeTimer = setInterval(() => {
     if (!root.isConnected) { clearInterval(homeTimer); return; }
+    let needsTwitchRedraw = false;
+    const nowTick = Date.now();
     $$('[data-expiry]', root).forEach((el) => {
       const exp = el.dataset.expiry;
-      if (exp) el.textContent = formatCountdown(exp, el.dataset.mode || 'end');
+      if (!exp) return;
+      const expMs = new Date(exp).getTime();
+      if (el.closest('#home-twitch-highlight') && Number.isFinite(expMs) && nowTick >= expMs) {
+        needsTwitchRedraw = true;
+      }
+      el.textContent = formatCountdown(exp, el.dataset.mode || 'end');
     });
+    if (needsTwitchRedraw) {
+      const twitchBox = $('#home-twitch-highlight', root);
+      if (twitchBox) drawHomeTwitchDrops(twitchBox, latestHomeWs);
+    }
   }, 1000);
 
   let homeLivePrices = {};
