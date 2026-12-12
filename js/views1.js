@@ -1062,6 +1062,7 @@ export function home(root) {
     ['#/primes', '💎', 'Partes Prime', 'Nombres en español, reliquias y precios'],
     ['#/status', '⚡', 'Estado en Vivo', 'Fisuras, Baro Ki\'Teer, ciclos y camino de acero'],
     ['#/farm', '📍', 'Dónde farmear', 'Recursos oficiales (Duviri, 1999, Sanctum) y Sectores Oscuros'],
+    ['#/duviri', '🐉', 'Mapa de Duviri', 'Mapa interactivo oficial con cuevas, recursos y Espiral en vivo'],
     ['#/plat', '💰', 'Platino Rápido', 'Rutas de farmeo y venta de piezas'],
     ['#/tiers', '🏆', 'Tier lists', 'Rankings oficiales de Digital Extremes (MR 30+ y Rivens)'],
     ['#/arcanes', '🔮', 'Arcanos', 'Efectos en español, dónde conseguirlos y valor en platino'],

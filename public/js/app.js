@@ -1,9 +1,10 @@
 import { $, D, P } from './util.js';
 import './ui.js';
-import * as V1 from './views1.js?v=28.3';
+import * as V1 from './views1.js?v=28.4';
 import * as V2 from './views2.js?v=28.3';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=26.4';
-import { notificationsView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=28.0';
+import { duviriMapView } from './viewDuviri.js?v=28.4';
+import { notificationsView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=28.4';
 
 // Limpieza de caché de tema previo
 try {
@@ -21,6 +22,7 @@ const ROUTES = {
   tiers: V2.tiers,
   builds: V2.builds,
   farm: V2.farm,
+  duviri: duviriMapView,
   plat: V2.platGuide,
   warframes: V2.warframes,
   rivens: V2.rivens,

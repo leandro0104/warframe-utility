@@ -11,6 +11,7 @@ import { getLiveArcanesPayload } from './api/arcanes.js';
 import { getLiveWarframesPayload } from './api/warframes.js';
 import { getLiveResourcesPayload } from './api/resources.js';
 import { getLivePrimesPayload } from './api/primes.js';
+import { getDuviriMapPayload } from './api/duviri-map.js';
 import { getRivenMetaPayload } from './api/riven-meta.js';
 
 const ROOT = import.meta.dirname || process.cwd();
@@ -287,6 +288,10 @@ export default async function handler(req, res) {
     if (url.pathname.includes('/primes')) {
       const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
       return send(res, 200, await getLivePrimesPayload(force), undefined, { 'Cache-Control': 'no-cache' });
+    }
+    if (url.pathname.includes('/duviri-map')) {
+      const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';
+      return send(res, 200, await getDuviriMapPayload(force), undefined, { 'Cache-Control': 'no-cache' });
     }
     if (url.pathname.includes('/riven-meta')) {
       const force = url.searchParams.get('refresh') === '1' || url.searchParams.get('refresh') === 'true';

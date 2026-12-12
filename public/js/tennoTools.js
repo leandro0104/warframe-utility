@@ -362,6 +362,7 @@ export function initGlobalSearch() {
             <a href="#/status" class="pill" onclick="document.getElementById('global-search-modal').style.display='none'">⚡ Estado en Vivo</a>
             <a href="#/builds" class="pill" onclick="document.getElementById('global-search-modal').style.display='none'">🛠️ Builds</a>
             <a href="#/farm" class="pill" onclick="document.getElementById('global-search-modal').style.display='none'">📍 Dónde Farmear</a>
+            <a href="#/duviri" class="pill" onclick="document.getElementById('global-search-modal').style.display='none'">🐉 Mapa de Duviri</a>
             <a href="#/arcanes" class="pill" onclick="document.getElementById('global-search-modal').style.display='none'">🔮 Arcanos</a>
             <a href="#/rivens" class="pill" onclick="document.getElementById('global-search-modal').style.display='none'">🌀 Rivens</a>
             <a href="#/plat" class="pill" onclick="document.getElementById('global-search-modal').style.display='none'">💰 Guía Platino</a>
