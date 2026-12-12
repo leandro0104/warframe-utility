@@ -1,9 +1,19 @@
 // Endpoint en vivo del catálogo oficial completo de Mods de Warframe
-// Sincronizado desde los datos oficiales del Public Export de Digital Extremes (vía WFCD / WarframeStat ES)
-// Incluye TODOS los mods: comerciables, Umbral, Sacrificial, Login (Pies Firmes Prime), Misión, Arconte, Galvanizados, Posturas, etc.
+// Fuente primaria DÍA 0: Public Export oficial directo de Digital Extremes (ExportUpgrades ES/EN + ExportManifest)
+// Enriquecido con WFCD (tablas de drops y cartas HD de wiki.warframe.com) y warframe.market/v2/items.
 
-const MODS_ES_URL = 'https://api.warframestat.us/mods?language=es';
-const MODS_EN_URL = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Mods.json';
+import {
+  fetchDeManifest,
+  getDeTextureMap,
+  getWfmItemsCatalog,
+  DE_POLARITY_MAP,
+  DE_RARITY_MAP,
+  toMarketSlug,
+  cleanDeText,
+} from './de-public-export.js';
+
+const WFCD_MODS_URL = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Mods.json';
+const WFM_ASSETS_BASE = 'https://warframe.market/static/assets/';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
 
 let cache = {
@@ -15,9 +25,32 @@ const EXCLUDED_TYPES = new Set([
   'Focus Way',
   'Transmutation Mod',
   'Tektolyst Artifact Mod',
+  'FOCUS_WAY',
+  'RIVEN',
 ]);
 
-// Descripciones de obtención para mods clave no comerciables sin tabla de drop en WFCD
+const DE_MOD_TYPE_MAP = {
+  WARFRAME: 'Warframe Mod',
+  AURA: 'Warframe Mod',
+  PRIMARY: 'Primary Mod',
+  SHOTGUN: 'Shotgun Mod',
+  SECONDARY: 'Secondary Mod',
+  MELEE: 'Melee Mod',
+  STANCE: 'Stance Mod',
+  POSTURE: 'Posture Mod',
+  COMPANION: 'Companion Mod',
+  SENTINEL: 'Companion Mod',
+  ARCHWING: 'Archwing Mod',
+  'ARCH-GUN': 'Arch-Gun Mod',
+  'ARCH-MELEE': 'Arch-Melee Mod',
+  NECRAMECH: 'Necramech Mod',
+  PARAZON: 'Parazon Mod',
+  PLEXUS: 'Plexus Mod',
+  RAILJACK: 'Railjack Mod',
+  KDRIVE: 'K-Drive Mod',
+  'K-DRIVE': 'K-Drive Mod',
+};
+
 const SPECIAL_ACQUISITION = {
   'primed sure footed': 'Recompensa de tributo diario (Día 400, 600, 900 o 1000)',
   'primed fury': 'Recompensa de tributo diario (Día 200, 400, 600 o 900)',
@@ -30,39 +63,16 @@ const SPECIAL_ACQUISITION = {
   'sacrificial pressure': 'Aventura "El Sacrificio" · Duplicados en Céfalon Simaris',
 };
 
-function toSlug(name = '') {
-  return String(name)
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_|_$/g, '');
-}
-
-function cleanStatLine(line = '') {
-  return String(line)
-    .replace(/<DT_[A-Z0-9_]+>/g, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\\n/g, ' · ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function isFlawedOrPvp(m) {
-  const u = String(m.uniqueName || '');
-  if (/Flawed|Beginner|Tutorial/i.test(u)) return true;
-  if (/\/PvPMods\//i.test(u)) return true;
-  return false;
+function isFlawedOrPvp(u = '') {
+  return /Flawed|Beginner|Tutorial|\/PvPMods\/|\/CosmeticEnhancers\//i.test(String(u));
 }
 
 function modScoreForDedup(m) {
   let score = 0;
-  if (!isFlawedOrPvp(m)) score += 1000;
-  if (m.imageName) score += 100;
+  if (!isFlawedOrPvp(m.uniqueName)) score += 1000;
   if (m.levelStats?.length) score += 50 + m.levelStats.length * 5;
   if (m.fusionLimit) score += m.fusionLimit * 10;
-  if (m.tradable) score += 25;
-  if (m.drops?.length) score += 20;
+  if (m.compatName) score += 20;
   return score;
 }
 
@@ -72,41 +82,50 @@ export async function getLiveModsPayload(force = false) {
     return cache.payload;
   }
 
-  const headers = { 'User-Agent': 'warframe-utility/1.0 (official-mods)', Accept: 'application/json' };
-  const [resEs, resEn] = await Promise.allSettled([
-    fetch(MODS_ES_URL, { headers, signal: AbortSignal.timeout(12000) }),
-    fetch(MODS_EN_URL, { headers, signal: AbortSignal.timeout(12000) }),
+  const headers = { 'User-Agent': 'warframe-utility/2.0 (official-mods)', Accept: 'application/json' };
+  const [deEnRes, deEsRes, texRes, wfmRes, wfcdRes] = await Promise.allSettled([
+    fetchDeManifest('ExportUpgrades', 'en', force),
+    fetchDeManifest('ExportUpgrades', 'es', force),
+    getDeTextureMap(force),
+    getWfmItemsCatalog(force),
+    fetch(WFCD_MODS_URL, { headers, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)),
   ]);
 
-  let esList = null;
-  let enList = null;
-  if (resEs.status === 'fulfilled' && resEs.value.ok) {
-    try { esList = await resEs.value.json(); } catch {}
-  }
-  if (resEn.status === 'fulfilled' && resEn.value.ok) {
-    try { enList = await resEn.value.json(); } catch {}
-  }
+  const deEnList = deEnRes.status === 'fulfilled' ? (deEnRes.value?.ExportUpgrades || []) : [];
+  const deEsList = deEsRes.status === 'fulfilled' ? (deEsRes.value?.ExportUpgrades || []) : [];
+  const texMap = texRes.status === 'fulfilled' ? texRes.value : new Map();
+  const wfm = wfmRes.status === 'fulfilled' ? wfmRes.value : null;
+  const wfcdList = wfcdRes.status === 'fulfilled' && Array.isArray(wfcdRes.value) ? wfcdRes.value : [];
 
-  const primaryList = Array.isArray(enList) && enList.length ? enList : (Array.isArray(esList) ? esList : null);
-  if (!primaryList) {
+  if (!deEnList.length && !wfcdList.length) {
     if (cache.payload) return { ...cache.payload, _cached: true };
     throw new Error('No se pudo descargar el catálogo oficial de mods');
   }
 
-  const esByUnique = new Map();
-  if (Array.isArray(esList)) {
-    for (const item of esList) {
-      if (item?.uniqueName) esByUnique.set(item.uniqueName, item);
+  const deEsByUnique = new Map(deEsList.filter((m) => m?.uniqueName).map((m) => [m.uniqueName, m]));
+
+  // Indexar WFCD por uniqueName y por nombre (para heredar drops oficiales y cartas HD de wiki)
+  const wfcdByUnique = new Map();
+  const wfcdByName = new Map();
+  for (const m of wfcdList) {
+    if (!m?.name || isFlawedOrPvp(m.uniqueName)) continue;
+    if (m.uniqueName) wfcdByUnique.set(m.uniqueName, m);
+    const k = m.name.toLowerCase().trim();
+    const prev = wfcdByName.get(k);
+    if (!prev || (m.drops?.length || 0) > (prev.drops?.length || 0)) {
+      wfcdByName.set(k, m);
     }
   }
 
-  // Filtrar solo mods equipables reales y deduplicar por nombre (prefiriendo siempre la versión PvE estándar no-Flawed)
+  // Deduplicar ExportUpgrades directo de DE (prefiriendo versiones PvE estándar)
   const bestByName = new Map();
-  for (const m of primaryList) {
+  for (const m of deEnList) {
     if (!m || !m.name) continue;
-    if (m.category && m.category !== 'Mods') continue;
-    if (m.type && (EXCLUDED_TYPES.has(m.type) || /Riven Mod/i.test(m.type))) continue;
-    const key = m.name.toLowerCase().trim();
+    if (isFlawedOrPvp(m.uniqueName)) continue;
+    if (m.type && (EXCLUDED_TYPES.has(m.type) || /RIVEN|ARCANE/i.test(m.type))) continue;
+    if (!m.levelStats?.length && !m.description?.length) continue;
+    const key = cleanDeText(m.name).toLowerCase();
+    if (!key) continue;
     const prev = bestByName.get(key);
     if (!prev || modScoreForDedup(m) > modScoreForDedup(prev)) {
       bestByName.set(key, m);
@@ -114,20 +133,33 @@ export async function getLiveModsPayload(force = false) {
   }
 
   const mods = [];
-  for (const m of bestByName.values()) {
-    const mEs = m.uniqueName ? esByUnique.get(m.uniqueName) : null;
-    const nameEn = m.name;
-    const nameEs = mEs?.name || nameEn;
-    const tradable = m.tradable !== false;
-    const slug = tradable ? toSlug(nameEn) : null;
+  const seen = new Set();
 
-    // Estadísticas a rango máximo (limpiando etiquetas internas <DT_...>)
+  for (const m of bestByName.values()) {
+    const nameEn = cleanDeText(m.name);
+    const key = nameEn.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const mEs = deEsByUnique.get(m.uniqueName) || null;
+    const wfcd = wfcdByUnique.get(m.uniqueName) || wfcdByName.get(key) || null;
+    const wfmItem = wfm?.byGameRef.get(m.uniqueName) || wfm?.byNameEn.get(key) || null;
+
+    const nameEs = cleanDeText(mEs?.name || wfmItem?.i18n?.es?.name || nameEn);
+    const tradable = wfcd ? (wfcd.tradable !== false) : (wfmItem ? true : !SPECIAL_ACQUISITION[key]);
+    const slug = tradable ? (wfmItem?.slug || toMarketSlug(nameEn)) : null;
+
+    // Estadísticas a rango máximo en español oficial directo de DE
     const statsSrc = (mEs?.levelStats?.length ? mEs.levelStats : m.levelStats) || [];
     const lastLevel = statsSrc[statsSrc.length - 1];
-    const stats = (lastLevel?.stats || []).map(cleanStatLine).filter(Boolean).slice(0, 4);
+    const rawStats = lastLevel?.stats || mEs?.description || m.description || [];
+    const stats = (Array.isArray(rawStats) ? rawStats : [rawStats])
+      .map(cleanDeText)
+      .filter(Boolean)
+      .slice(0, 4);
 
-    // Top 3 fuentes oficiales de obtención
-    const rawDrops = (m.drops || []).filter((d) => d && d.location);
+    // Top 3 fuentes oficiales de obtención (WFCD)
+    const rawDrops = (wfcd?.drops || []).filter((d) => d && d.location);
     const seenLoc = new Set();
     const drops = [];
     for (const d of rawDrops.sort((a, b) => (Number(b.chance) || 0) - (Number(a.chance) || 0))) {
@@ -142,27 +174,35 @@ export async function getLiveModsPayload(force = false) {
       if (drops.length >= 3) break;
     }
 
-    const specialNote = SPECIAL_ACQUISITION[nameEn.toLowerCase()] || null;
-    const baseDrain = Number.isFinite(Number(m.baseDrain)) ? Number(m.baseDrain) : null;
-    const maxRank = Number.isFinite(Number(m.fusionLimit)) ? Number(m.fusionLimit) : 0;
+    const specialNote = SPECIAL_ACQUISITION[key] || null;
+    const baseDrain = Number.isFinite(Number(m.baseDrain)) ? Number(m.baseDrain) : (wfcd?.baseDrain ?? null);
+    const maxRank = Number.isFinite(Number(m.fusionLimit)) ? Number(m.fusionLimit) : (wfcd?.fusionLimit ?? 0);
+    const polarity = DE_POLARITY_MAP[String(m.polarity || '').toUpperCase()] || wfcd?.polarity || undefined;
+    const rarity = DE_RARITY_MAP[String(m.rarity || '').toUpperCase()] || wfcd?.rarity || 'Common';
+    const rawType = String(m.type || '').toUpperCase();
+    const modType = wfcd?.type || DE_MOD_TYPE_MAP[rawType] || (m.type ? `${m.type} Mod` : 'Mod');
+
+    const wfmCard = wfmItem?.i18n?.en?.icon ? (WFM_ASSETS_BASE + wfmItem.i18n.en.icon) : undefined;
+    const cardImg = wfcd?.wikiaThumbnail || wfmCard || undefined;
+    const img = wfcd?.imageName || texMap.get(m.uniqueName) || wfmCard || undefined;
 
     mods.push({
       name: nameEn,
       es: nameEs !== nameEn ? nameEs : undefined,
       slug: slug || undefined,
       tradable,
-      rarity: m.rarity || 'Common',
-      type: m.type || 'Mod',
-      img: m.imageName || undefined,
-      cardImg: m.wikiaThumbnail || mEs?.wikiaThumbnail || undefined,
-      polarity: m.polarity || undefined,
-      compat: m.compatName || undefined,
+      rarity,
+      type: modType,
+      img,
+      cardImg,
+      polarity,
+      compat: cleanDeText(mEs?.compatName || m.compatName || wfcd?.compatName || '') || undefined,
       drain: baseDrain,
       max: maxRank,
       stats: stats.length ? stats : undefined,
       drops: drops.length ? drops : undefined,
       acq: specialNote || undefined,
-      wiki: m.wikiaUrl || undefined,
+      wiki: wfcd?.wikiaUrl || `https://wiki.warframe.com/w/${encodeURIComponent(nameEn.replace(/ /g, '_'))}`,
     });
   }
 
@@ -171,11 +211,10 @@ export async function getLiveModsPayload(force = false) {
   const payload = {
     meta: {
       live: true,
-      source: 'WFCD / Warframe Public Export Oficial (ES)',
+      source: 'Public Export Directo Digital Extremes (ES)',
       updatedAt: new Date(now).toISOString(),
       totalCount: mods.length,
       tradableCount: mods.filter((x) => x.tradable).length,
-      nonTradableCount: mods.filter((x) => !x.tradable).length,
     },
     mods,
   };

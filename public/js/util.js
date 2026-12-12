@@ -22,8 +22,8 @@ export function t(key, fallback) {
 
 const WFM_IMG = 'https://warframe.market/static/assets/';
 const CDN_IMG = 'https://cdn.warframestat.us/img/';
-export const imgM = (p) => (p ? WFM_IMG + p : '');
-export const imgC = (n) => (n ? CDN_IMG + n : '');
+export const imgM = (p) => (!p ? '' : /^https?:\/\//i.test(p) ? p : WFM_IMG + p);
+export const imgC = (n) => (!n ? '' : /^https?:\/\//i.test(n) ? n : CDN_IMG + n);
 export const img = (src, cls = '', alt = '') =>
   src ? `<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async" onerror="this.style.visibility='hidden'">` : `<span class="${cls} noimg"></span>`;
 

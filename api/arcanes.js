@@ -1,11 +1,21 @@
 // Endpoint en vivo del catálogo oficial completo de Arcanos de Warframe
-// Sincronizado desde el Public Export oficial de Digital Extremes:
-// - browse.wf (ExportArcanes.json + dict.es.json): nombres y efectos a Rango Máximo 100% en español oficial DE + Vosfor
-// - WFCD/warframe-items (Arcanes.json): tablas de drops oficiales, rareza, imagen y Wiki
+// Fuente primaria DÍA 0: Public Export oficial directo de Digital Extremes (ExportRelicArcane ES/EN + ExportManifest)
+// Complementado con warframe.market/v2/items (slugs, iconos y arcanos recientes) y WFCD (tablas de drops oficiales)
+// + browse.wf (Vosfor por disolución y arcanos Antiques Zid-an).
 
-const ARCANES_EN_URL = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Arcanes.json';
-const EXPORT_ARCANES_URL = 'https://browse.wf/warframe-public-export-plus/ExportArcanes.json';
+import {
+  fetchDeManifest,
+  getDeTextureMap,
+  getWfmItemsCatalog,
+  DE_RARITY_MAP,
+  toMarketSlug,
+  cleanDeText,
+} from './de-public-export.js';
+
+const WFCD_ARCANES_URL = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Arcanes.json';
+const EXPORT_ARCANES_BROWSE_URL = 'https://browse.wf/warframe-public-export-plus/ExportArcanes.json';
 const EXPORT_DICT_ES_URL = 'https://browse.wf/warframe-public-export-plus/dict.es.json';
+const WFM_ASSETS_BASE = 'https://warframe.market/static/assets/';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
 
 let cache = {
@@ -13,30 +23,11 @@ let cache = {
   fetchedAt: 0,
 };
 
-function toSlug(name = '') {
-  return String(name)
-    .toLowerCase()
-    .replace(/&/g, 'and')
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_|_$/g, '');
-}
-
-function cleanText(str = '') {
-  return String(str || '')
-    .replace(/<DT_[A-Z0-9_]+>/g, '')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\\n/g, ' · ')
-    .replace(/\n+/g, ' · ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 function dedupeEffectParts(parts) {
   const out = [];
   const seen = new Set();
   for (const raw of parts) {
-    for (const seg of cleanText(raw).split(' · ')) {
+    for (const seg of cleanDeText(raw).split(' · ')) {
       const s = seg.trim();
       if (!s) continue;
       const key = s.toLowerCase();
@@ -60,7 +51,6 @@ function resolveTagEntry(entry, dictEs, depth = 0) {
   if (entry.sub && typeof entry.sub === 'object') {
     for (const [k, v] of Object.entries(entry.sub)) {
       const resolved = resolveTagEntry(v, dictEs, depth + 1);
-      // Reemplazar |KEY| (insensible a mayúsculas/minúsculas, ej. |val| o |VAL|)
       const re = new RegExp(`\\|${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\|`, 'gi');
       tpl = tpl.replace(re, resolved);
     }
@@ -68,7 +58,7 @@ function resolveTagEntry(entry, dictEs, depth = 0) {
   return tpl;
 }
 
-function resolveExportLevelStatsEs(expItem, dictEs) {
+function resolveBrowseStatsEs(expItem, dictEs) {
   if (!expItem || !Array.isArray(expItem.levelStats) || !expItem.levelStats.length || !dictEs) return '';
   const lastLevel = expItem.levelStats[expItem.levelStats.length - 1];
   if (!Array.isArray(lastLevel)) return '';
@@ -80,12 +70,27 @@ function resolveExportLevelStatsEs(expItem, dictEs) {
   return dedupeEffectParts(parts);
 }
 
+function inferArcaneType(nameEn = '', uniqueName = '') {
+  const n = nameEn.toLowerCase();
+  const u = uniqueName.toLowerCase();
+  if (/^primary\b|^shotgun\b|^longbow\b|^akimbo\b|primary/i.test(n)) return 'Primary Arcane';
+  if (/^secondary\b|^cascadia\b|^conjunction\b|secondary/i.test(n)) return 'Secondary Arcane';
+  if (/^melee\b/.test(n)) return 'Melee Arcane';
+  if (/^magus\b/.test(n) || u.includes('operatorarmour')) return 'Operator Arcane';
+  if (/^virtuos\b|^eternal\b/.test(n) || u.includes('operatoramps')) return 'Amp Arcane';
+  if (/^exodia\b/.test(n)) return 'Zaw Arcane';
+  if (/^pax\b/.test(n)) return 'Kitgun Arcane';
+  if (/^theorem\b|^residual\b/.test(n)) return 'Kitgun Arcane';
+  if (/^emergence\b|^molt\b|^fractalized\b/.test(n)) return n.startsWith('molt') ? 'Warframe Arcane' : n.startsWith('fractalized') ? 'Primary Arcane' : 'Operator Arcane';
+  if (/^zid-an\b/.test(n) || u.includes('/antiques/')) return 'Amp Arcane';
+  return 'Warframe Arcane';
+}
+
 // Traductor legible y claro al español de cada ubicación de drop oficial de Arcanos
 function formatArcaneDropEs(loc = '') {
   const s = String(loc || '').trim();
   if (!s) return s;
 
-  // Railjack (Escaramuzas / Orphix en Próxima)
   const rjMatch = s.match(/^(Venus|Earth|Saturn|Uranus|Neptune|Pluto|Veil Proxima)\/(.+?)\s*\(Skirmish\)(?:,\s*Rotation\s*([ABC]))?$/i);
   if (rjMatch) {
     const planetMap = {
@@ -103,7 +108,6 @@ function formatArcaneDropEs(loc = '') {
     return `🛸 Railjack · ${pEs} — ${node} (Escaramuza)${rot}`;
   }
 
-  // Eidolons
   if (/^Eidolon Teralyst \(Capture\)$/i.test(s)) return '🌙 Llanuras de Eidolon (Noche) · Capturar Teralista';
   if (/^Eidolon Teralyst$/i.test(s)) return '🌙 Llanuras de Eidolon (Noche) · Matar Teralista';
   if (/^Eidolon Gantulyst \(Capture\)$/i.test(s)) return '🌙 Llanuras de Eidolon (Noche) · Capturar Gantulista';
@@ -111,18 +115,15 @@ function formatArcaneDropEs(loc = '') {
   if (/^Eidolon Hydrolyst \(Capture\)$/i.test(s)) return '🌙 Llanuras de Eidolon (Noche) · Capturar Hidrolista';
   if (/^Eidolon Hydrolyst$/i.test(s)) return '🌙 Llanuras de Eidolon (Noche) · Matar Hidrolista';
 
-  // Acólitos de Camino de Acero
   const acoMatch = s.match(/^(Angst|Malice|Mania|Misery|Torment|Violence)\b/i);
   if (acoMatch) return `⚔️ Camino de Acero · Acólito ${acoMatch[1]} (cualquier misión SP)`;
 
-  // Duviri
   if (/^Duviri Static Undercroft Portal \(Steel Path\)$/i.test(s)) return '🐉 Duviri · Portal opcional de La Cripta (Camino de Acero)';
   if (/^Duviri Static Undercroft Portal$/i.test(s)) return '🐉 Duviri · Portal opcional de La Cripta (Normal)';
   const duvTier = s.match(/^Duviri\/Endless:\s*Tier\s*(\d+)\s*\((Hard|Normal)\)$/i);
   if (duvTier) return `🐉 Duviri · El Circuito Nivel ${duvTier[1]} (${duvTier[2].toLowerCase() === 'hard' ? 'Camino de Acero' : 'Normal'})`;
   if (/^Duviri\/Endless:\s*Repeated Rewards/i.test(s)) return '🐉 Duviri · El Circuito (Recompensas repetidas Camino de Acero)';
 
-  // Zariman
   if (/^The Holdfasts \(Cavalero\),\s*(.+)$/i.test(s)) {
     const rankMap = { neutral: 'Neutral', fallen: 'Caído', watcher: 'Vigilante', guardian: 'Guardián', seraph: 'Serafín', angel: 'Ángel' };
     const r = s.split(',')[1]?.trim() || '';
@@ -133,7 +134,6 @@ function formatArcaneDropEs(loc = '') {
   if (/^Thrax Centurion$/i.test(s)) return '🚀 Zariman / Lua · Centurión Thrax';
   if (/^Thrax Legatus$/i.test(s)) return '🚀 Zariman / Lua · Legatus Thrax';
 
-  // Sanctum Anatomica / Laboratorios de Albrecht
   if (/^Mocking Whisper$/i.test(s)) return '👁️ Sanctum Anatomica (Deimos) · Susurro Burlón (Grimorio)';
   if (/^Scathing Whisper$/i.test(s)) return '👁️ Sanctum Anatomica (Deimos) · Susurro Mordaz (Grimorio)';
   if (/^The Fragmented Suzerain$/i.test(s)) return '👁️ Sanctum Anatomica (Deimos) · El Fragmentado (Asesinato Effervo)';
@@ -144,7 +144,6 @@ function formatArcaneDropEs(loc = '') {
     return `👁️ Sanctum Anatomica · Arquimedea Profunda (Recompensa ${tierEs})`;
   }
 
-  // Warframe 1999 / Höllvania
   if (/^H-09 Efervon Tank$/i.test(s)) return '📼 1999 (Höllvania) · Tanque H-09 Efervon (Asesinato)';
   if (/^H-09 Apex$/i.test(s)) return '📼 1999 (Höllvania) · Tanque H-09 Apex (Jefe secreto)';
   if (/^Scaldra Screamer$/i.test(s)) return '📼 1999 (Höllvania) · Aullador Scaldra';
@@ -157,7 +156,6 @@ function formatArcaneDropEs(loc = '') {
     return `📼 1999 (Höllvania) · Arquimedea Temporal (Recompensa ${tierEs})`;
   }
 
-  // Ascensión / Defensa Espejo / Conjunción Lua / Arbitrajes
   if (/^Sister Of Parvos \(Ascension Mode Steel Path\)$/i.test(s)) return '⬆️ Urano · Brutus (Ascensión Camino de Acero) — Hermana de Parvos';
   if (/^Sister Of Parvos \(Ascension Mode\)$/i.test(s)) return '⬆️ Urano · Brutus (Modo Ascensión) — Hermana de Parvos';
   const tyana = s.match(/^Mars\/Tyana Pass \(Defense\),\s*Rotation\s*([ABC])$/i);
@@ -167,14 +165,12 @@ function formatArcaneDropEs(loc = '') {
   const arb = s.match(/^Arbitrations,\s*Rotation\s*([ABC])$/i);
   if (arb) return `⚖️ Arbitrajes · Rotación ${arb[1]}`;
 
-  // Deimos Bóvedas de Aislamiento / Arcana
   const iso = s.match(/^Deimos\/Cambion Drift \(Level (\d+ - \d+) (Arcana )?Isolation Vault\),\s*Rotation\s*([ABC])$/i);
   if (iso) {
     const kind = iso[2] ? 'Bóveda Arcana' : 'Bóveda de Aislamiento';
     return `🦠 Deimos · Deriva Cambion (${kind} Nv. ${iso[1]}, Rotación ${iso[3]})`;
   }
 
-  // La Descendia (Infernum)
   if (/^The Descendia:/i.test(s)) {
     const sp = /\(Steel Path\)/i.test(s) ? ' (Camino de Acero)' : ' (Normal)';
     if (/Infernum 20/i.test(s)) return `🔥 La Descendia · Infernum Piso 20 (Recompensa Triple)${sp}`;
@@ -182,14 +178,12 @@ function formatArcaneDropEs(loc = '') {
     return `🔥 La Descendia${sp}`;
   }
 
-  // Contratos de Nokko
   const nokko = s.match(/^Nokko:\s*(.+?)(?:\s*Rewards)?\s*(\(Steel Path\))?,\s*Rotation\s*([ABC])$/i);
   if (nokko) {
     const sp = nokko[2] ? ' · Camino de Acero' : '';
     return `🍄 Contratos de Nokko · ${nokko[1].trim()}${sp} (Rotación ${nokko[3]})`;
   }
 
-  // Sindicatos (Cetus / Fortuna)
   if (/^The Quills,\s*(.+)$/i.test(s)) return `🏛️ Cetus (Tierra) · Los Raquis / Quill Onkko (Rango ${s.split(',')[1]?.trim()})`;
   if (/^Vox Solaris,\s*(.+)$/i.test(s)) return `🏛️ Fortuna (Venus) · Vox Solaris / Little Duck (Rango ${s.split(',')[1]?.trim()})`;
   if (/^Ostron \(Hok\),\s*(.+)$/i.test(s)) return `🏛️ Cetus (Tierra) · Hok / Ostronitas (Rango ${s.split(',')[1]?.trim()})`;
@@ -205,11 +199,10 @@ function formatArcaneDropEs(loc = '') {
     .replace(/\bDefense\b/gi, 'Defensa');
 }
 
-// Genera una guía clara y directa en español de CÓMO y DÓNDE conseguir el arcano + su categoría de fuente
-function buildArcaneSourceGuide(arcaneEn, rawDrops, distillVosfor) {
+function buildArcaneSourceGuide(nameEn, rawDrops, distillVosfor, isBrandNewDe = false) {
   const locs = rawDrops.map((d) => String(d.location || ''));
   const joined = locs.join(' | ');
-  const name = String(arcaneEn.name || '');
+  const name = String(nameEn || '');
 
   let sourceKey = 'other';
   let sourceLabel = 'Misiones / Eventos';
@@ -295,6 +288,14 @@ function buildArcaneSourceGuide(arcaneEn, rawDrops, distillVosfor) {
     sourceKey = 'special';
     sourceLabel = '🍄 Contratos de Nokko';
     how = 'Se obtiene completando los contratos de Nokko (Rotaciones B y C, en Normal o Camino de Acero).';
+  } else if (/^Zid-an\b/i.test(name)) {
+    sourceKey = 'special';
+    sourceLabel = '🆕 Actualización Reciente (Zid-an)';
+    how = 'Arcano nuevo de Amp/Operador (serie Zid-an). Revisa la Wiki Oficial o warframe.market para ver el vendedor/misión exacta de la actualización actual.';
+  } else if (isBrandNewDe) {
+    sourceKey = 'special';
+    sourceLabel = '🆕 Parche Reciente (DE)';
+    how = 'Arcano añadido recientemente en el Public Export oficial de Digital Extremes. Consulta la Wiki Oficial (botón arriba a la derecha) o warframe.market para ver su nodo/vendedor exacto.';
   } else {
     sourceKey = 'other';
     sourceLabel = '🔮 Especial / Vosfor';
@@ -315,63 +316,49 @@ export async function getLiveArcanesPayload(force = false) {
     return cache.payload;
   }
 
-  const headers = { 'User-Agent': 'warframe-utility/1.0 (official-arcanes)', Accept: 'application/json' };
-  const [resEn, resExp, resDict] = await Promise.allSettled([
-    fetch(ARCANES_EN_URL, { headers, signal: AbortSignal.timeout(12000) }),
-    fetch(EXPORT_ARCANES_URL, { headers, signal: AbortSignal.timeout(12000) }),
-    fetch(EXPORT_DICT_ES_URL, { headers, signal: AbortSignal.timeout(12000) }),
+  const headers = { 'User-Agent': 'warframe-utility/2.0 (official-arcanes)', Accept: 'application/json' };
+  const [deEnRes, deEsRes, texRes, wfmRes, wfcdRes, browseArcRes, dictEsRes] = await Promise.allSettled([
+    fetchDeManifest('ExportRelicArcane', 'en', force),
+    fetchDeManifest('ExportRelicArcane', 'es', force),
+    getDeTextureMap(force),
+    getWfmItemsCatalog(force),
+    fetch(WFCD_ARCANES_URL, { headers, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)),
+    fetch(EXPORT_ARCANES_BROWSE_URL, { headers, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)),
+    fetch(EXPORT_DICT_ES_URL, { headers, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.json() : null)),
   ]);
 
-  let enList = null;
-  let expArcanes = null;
-  let dictEs = null;
+  const deEnAll = deEnRes.status === 'fulfilled' ? (deEnRes.value?.ExportRelicArcane || []) : [];
+  const deEsAll = deEsRes.status === 'fulfilled' ? (deEsRes.value?.ExportRelicArcane || []) : [];
+  const texMap = texRes.status === 'fulfilled' ? texRes.value : new Map();
+  const wfm = wfmRes.status === 'fulfilled' ? wfmRes.value : null;
+  const wfcdList = wfcdRes.status === 'fulfilled' && Array.isArray(wfcdRes.value) ? wfcdRes.value : [];
+  const browseArcs = browseArcRes.status === 'fulfilled' ? browseArcRes.value : null;
+  const dictEs = dictEsRes.status === 'fulfilled' ? dictEsRes.value : null;
 
-  if (resEn.status === 'fulfilled' && resEn.value.ok) {
-    try { enList = await resEn.value.json(); } catch {}
-  }
-  if (resExp.status === 'fulfilled' && resExp.value.ok) {
-    try { expArcanes = await resExp.value.json(); } catch {}
-  }
-  if (resDict.status === 'fulfilled' && resDict.value.ok) {
-    try { dictEs = await resDict.value.json(); } catch {}
-  }
-
-  if (!Array.isArray(enList) || !enList.length) {
+  const deEnArcanes = deEnAll.filter((x) => x && (Array.isArray(x.levelStats) && x.levelStats.length > 0));
+  if (!deEnArcanes.length && !wfcdList.length) {
     if (cache.payload) return { ...cache.payload, _cached: true };
     throw new Error('No se pudo descargar el catálogo oficial de arcanos');
   }
 
+  const deEsByUnique = new Map(deEsAll.filter((x) => x?.uniqueName).map((x) => [x.uniqueName, x]));
+  const wfcdByUnique = new Map(wfcdList.filter((x) => x?.uniqueName).map((x) => [x.uniqueName, x]));
+  const wfcdByName = new Map(wfcdList.filter((x) => x?.name).map((x) => [x.name.toLowerCase().trim(), x]));
+
   const seen = new Set();
   const arcanes = [];
-  for (const a of enList) {
-    if (!a || !a.name) continue;
-    // Filtrar arcanos internos/obsoletos sin efecto ni drops (ej. Arcane Defense / Liquid sin stats)
-    const hasStats = Array.isArray(a.levelStats) && a.levelStats.length > 0;
-    const hasDrops = Array.isArray(a.drops) && a.drops.length > 0;
-    if (!hasStats && !hasDrops && !a.effect && !a.description) continue;
 
-    const key = a.name.toLowerCase().trim();
-    if (seen.has(key)) continue;
+  const pushArcane = ({ uniqueName, nameEn, nameEs, rarity, type, img, max, effect, rawDrops, vosfor, wiki, wfmItem, isBrandNewDe }) => {
+    const key = nameEn.toLowerCase().trim();
+    if (!nameEn || seen.has(key)) return;
     seen.add(key);
 
-    const expItem = (a.uniqueName && expArcanes) ? expArcanes[a.uniqueName] : null;
-    const nameEn = a.name;
-    const nameEs = (expItem?.name && dictEs?.[expItem.name]) ? dictEs[expItem.name] : nameEn;
-    const tradable = a.tradable !== false;
-    const slug = tradable ? toSlug(nameEn) : null;
-
-    // Efecto a Rango Máximo 100% en español oficial de Digital Extremes (sin duplicar "+1 Revivir Arcano")
-    const effectEs = resolveExportLevelStatsEs(expItem, dictEs);
-    const fallbackStats = Array.isArray(a.levelStats) && a.levelStats.length
-      ? dedupeEffectParts(a.levelStats[a.levelStats.length - 1]?.stats || [])
-      : cleanText(a.effect || a.description || '');
-    const effect = effectEs || fallbackStats;
-
-    const rawDrops = (a.drops || []).filter((d) => d && d.location);
+    const slug = wfmItem?.slug || toMarketSlug(nameEn);
     const seenLoc = new Set();
     const drops = [];
-    for (const d of rawDrops.sort((x, y) => (Number(y.chance) || 0) - (Number(x.chance) || 0))) {
-      const locRaw = String(d.location).trim();
+    for (const d of (rawDrops || []).slice().sort((x, y) => (Number(y.chance) || 0) - (Number(x.chance) || 0))) {
+      const locRaw = String(d.location || '').trim();
+      if (!locRaw) continue;
       const locEs = formatArcaneDropEs(locRaw);
       if (seenLoc.has(locEs)) continue;
       seenLoc.add(locEs);
@@ -384,27 +371,119 @@ export async function getLiveArcanesPayload(force = false) {
       if (drops.length >= 6) break;
     }
 
-    const guide = buildArcaneSourceGuide(a, rawDrops, expItem?.distillPointValue);
-    const maxRank = Number.isFinite(expItem?.fusionLimit)
-      ? expItem.fusionLimit
-      : (Array.isArray(a.levelStats) && a.levelStats.length ? a.levelStats.length - 1 : 5);
+    const guide = buildArcaneSourceGuide(nameEn, rawDrops || [], vosfor, isBrandNewDe);
 
     arcanes.push({
       name: nameEn,
-      es: nameEs !== nameEn ? nameEs : undefined,
-      slug: slug || undefined,
-      tradable,
-      rarity: a.rarity || 'Rare',
-      type: a.type || 'Arcane',
-      img: a.imageName || undefined,
-      max: maxRank,
+      es: nameEs && nameEs !== nameEn ? nameEs : undefined,
+      slug,
+      tradable: true,
+      rarity: rarity || 'Rare',
+      type: type || inferArcaneType(nameEn, uniqueName),
+      img: img || undefined,
+      max: max || 5,
       effect: effect || undefined,
       sourceKey: guide.sourceKey,
       sourceLabel: guide.sourceLabel,
       how: guide.how,
       vosfor: guide.vosfor,
       drops,
-      wiki: a.wikiaUrl || undefined,
+      wiki: wiki || `https://wiki.warframe.com/w/${encodeURIComponent(nameEn.replace(/ /g, '_'))}`,
+      isNew: isBrandNewDe || undefined,
+    });
+  };
+
+  // 1. Fuente primaria DÍA 0: Digital Extremes ExportRelicArcane (ES + EN)
+  for (const aEn of deEnArcanes) {
+    const nameEn = cleanDeText(aEn.name || '');
+    if (!nameEn) continue;
+    const aEs = deEsByUnique.get(aEn.uniqueName) || null;
+    const wfcd = wfcdByUnique.get(aEn.uniqueName) || wfcdByName.get(nameEn.toLowerCase()) || null;
+    const browseItem = browseArcs?.[aEn.uniqueName] || null;
+    const wfmItem = wfm?.byGameRef.get(aEn.uniqueName) || wfm?.byNameEn.get(nameEn.toLowerCase()) || null;
+
+    const nameEs = cleanDeText(aEs?.name || wfmItem?.i18n?.es?.name || nameEn);
+    const esStats = aEs?.levelStats?.length ? dedupeEffectParts(aEs.levelStats[aEs.levelStats.length - 1]?.stats || []) : '';
+    const enStats = aEn.levelStats?.length ? dedupeEffectParts(aEn.levelStats[aEn.levelStats.length - 1]?.stats || []) : '';
+    const browseStats = resolveBrowseStatsEs(browseItem, dictEs);
+    const effect = esStats || browseStats || enStats;
+
+    const wfmIcon = wfmItem?.i18n?.en?.icon ? (WFM_ASSETS_BASE + wfmItem.i18n.en.icon) : null;
+    const img = wfcd?.imageName || wfmIcon || texMap.get(aEn.uniqueName) || undefined;
+    const rawDrops = (wfcd?.drops || []).filter((d) => d && d.location);
+
+    pushArcane({
+      uniqueName: aEn.uniqueName,
+      nameEn,
+      nameEs,
+      rarity: DE_RARITY_MAP[String(aEn.rarity || '').toUpperCase()] || wfcd?.rarity || 'Rare',
+      type: wfcd?.type || inferArcaneType(nameEn, aEn.uniqueName),
+      img,
+      max: Math.max(0, (aEn.levelStats?.length || 6) - 1),
+      effect,
+      rawDrops,
+      vosfor: browseItem?.distillPointValue,
+      wiki: wfcd?.wikiaUrl,
+      wfmItem,
+      isBrandNewDe: !wfcd,
+    });
+  }
+
+  // 2. Complemento: arcanos de browse.wf (ej. Antiques / Zid-an) o WFM v2 que no estén en ExportRelicArcane
+  if (browseArcs && dictEs) {
+    for (const [uq, bItem] of Object.entries(browseArcs)) {
+      if (!bItem?.name) continue;
+      const dictName = dictEs[bItem.name] || '';
+      const wfmItem = wfm?.byGameRef.get(uq) || (dictName ? wfm?.byNameEn.get(dictName.toLowerCase().trim()) : null) || null;
+      const nameEn = wfmItem?.i18n?.en?.name || dictName || '';
+      if (!nameEn || seen.has(nameEn.toLowerCase().trim())) continue;
+      const nameEs = dictName || wfmItem?.i18n?.es?.name || nameEn;
+      const effect = resolveBrowseStatsEs(bItem, dictEs);
+      if (!effect && !wfmItem) continue;
+      const wfmIcon = wfmItem?.i18n?.en?.icon ? (WFM_ASSETS_BASE + wfmItem.i18n.en.icon) : null;
+      pushArcane({
+        uniqueName: uq,
+        nameEn,
+        nameEs,
+        rarity: DE_RARITY_MAP[String(bItem.rarity || '').toUpperCase()] || 'Rare',
+        type: inferArcaneType(nameEn, uq),
+        img: wfmIcon || texMap.get(uq) || undefined,
+        max: bItem.fusionLimit || 5,
+        effect,
+        rawDrops: [],
+        vosfor: bItem.distillPointValue,
+        wfmItem,
+        isBrandNewDe: true,
+      });
+    }
+  }
+
+  // 3. Respaldo final de WFCD (si algún arcano legado como Pax solo está en WFCD)
+  for (const a of wfcdList) {
+    if (!a?.name) continue;
+    if (seen.has(a.name.toLowerCase().trim())) continue;
+    const hasStats = Array.isArray(a.levelStats) && a.levelStats.length > 0;
+    const hasDrops = Array.isArray(a.drops) && a.drops.length > 0;
+    if (!hasStats && !hasDrops && !a.effect && !a.description) continue;
+    const browseItem = browseArcs?.[a.uniqueName] || null;
+    const wfmItem = wfm?.byNameEn.get(a.name.toLowerCase().trim()) || null;
+    const nameEs = (browseItem?.name && dictEs?.[browseItem.name]) || wfmItem?.i18n?.es?.name || a.name;
+    const effect = resolveBrowseStatsEs(browseItem, dictEs)
+      || (hasStats ? dedupeEffectParts(a.levelStats[a.levelStats.length - 1]?.stats || []) : cleanDeText(a.effect || a.description || ''));
+    pushArcane({
+      uniqueName: a.uniqueName || '',
+      nameEn: a.name,
+      nameEs,
+      rarity: a.rarity || 'Rare',
+      type: a.type,
+      img: a.imageName,
+      max: hasStats ? a.levelStats.length - 1 : 5,
+      effect,
+      rawDrops: a.drops || [],
+      vosfor: browseItem?.distillPointValue,
+      wiki: a.wikiaUrl,
+      wfmItem,
+      isBrandNewDe: false,
     });
   }
 
@@ -413,7 +492,7 @@ export async function getLiveArcanesPayload(force = false) {
   const payload = {
     meta: {
       live: true,
-      source: 'Public Export Oficial DE (ES) + WFCD Drops',
+      source: 'Public Export Directo Digital Extremes (ES) + WFCD Drops',
       updatedAt: new Date(now).toISOString(),
       totalCount: arcanes.length,
     },

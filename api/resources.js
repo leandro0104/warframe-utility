@@ -1,9 +1,10 @@
 // Endpoint en vivo del catálogo oficial completo de Recursos de Warframe
-// Sincronizado automáticamente desde el Public Export de Digital Extremes (WFCD + WarframeStat ES)
-// Incluye Duviri, 1999 (Höllvania), Sanctum Anatomica, Zariman, Mundos Abiertos, Railjack, Planetas y futuros recursos.
+// Fuente primaria DÍA 0: Public Export oficial directo de Digital Extremes (ExportResources ES/EN + ExportManifest)
+// Enriquecido con tablas de drops oficiales de WFCD (Resources.json).
 
-const RESOURCES_EN_URL = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Resources.json';
-const RESOURCES_ES_URL = 'https://api.warframestat.us/items?language=es&only=name,uniqueName,category,description';
+import { fetchDeManifest, getDeTextureMap } from './de-public-export.js';
+
+const WFCD_RESOURCES_URL = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Resources.json';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
 
 let cache = {
@@ -21,7 +22,7 @@ function cleanText(s = '') {
 function splitDescAndLocation(rawDesc = '') {
   const txt = cleanText(rawDesc);
   if (!txt) return { desc: '', location: '' };
-  const locMatch = txt.match(/(?:^|\n)\s*(?:Ubicaci[oó]n|Location)\s*:\s*([^\n]+)/i);
+  const locMatch = txt.match(/(?:^|\n|\s{2,})(?:Ubicaci[oó]n|Location)\s*:\s*([^\n]+)/i);
   const location = locMatch ? locMatch[1].trim() : '';
   const desc = locMatch
     ? txt.replace(locMatch[0], '').replace(/\n{2,}/g, '\n').trim()
@@ -29,9 +30,9 @@ function splitDescAndLocation(rawDesc = '') {
   return { desc, location };
 }
 
-function detectRegion(item, descEs, locationEs) {
-  const u = String(item.uniqueName || '').toLowerCase();
-  const hay = `${item.name || ''} ${locationEs || ''} ${descEs || ''} ${(item.drops || []).slice(0, 6).map((d) => d.location || '').join(' ')}`.toLowerCase();
+function detectRegion(uniqueName, name, descEs, locationEs, drops) {
+  const u = String(uniqueName || '').toLowerCase();
+  const hay = `${name || ''} ${locationEs || ''} ${descEs || ''} ${(drops || []).slice(0, 6).map((d) => d.location || '').join(' ')}`.toLowerCase();
 
   if (u.includes('/duviri/') || /\bduviri\b|orowyrm|cripta|undercroft|kullervo|pathos|tasoma|kovnik|aggr|silphsela|saggen|lamentus|connla|dracroot|eevani|yao shrub|rune marrow|nacreous|maw fang/.test(hay)) {
     return 'duviri';
@@ -48,11 +49,7 @@ function detectRegion(item, descEs, locationEs) {
   if (u.includes('/railjack/') || u.includes('/empyrean/') || /railjack|pr[oó]xima|skirmish|escaramuza|asterite|isos\b|gallos|titanium|cubic diodes|carbides|pustrels|copernics|corrupted holokey/.test(hay)) {
     return 'railjack';
   }
-  if (
-    item.type === 'Gem' ||
-    item.type === 'Plant' ||
-    /cetus|eidolon|llanuras|plains|fortuna|orb vallis|valle del orbe|valle orbe|deimos|cambion|necralisk|isoplast|toroid|debt-bond|bono de deuda|scintillant|centelleante|thaumica|namalon|bapholite|travoride|pyrol|auron|coprun|ferros|nyth|sentirum|crimzian|azurite|veridos|marquise|star amarast|zodian|thyst|hesperon|trapezium|embolos|heciphron|dagonic|tiametrite|necrathene/.test(hay)
-  ) {
+  if (/cetus|eidolon|llanuras|plains|fortuna|orb vallis|valle del orbe|valle orbe|deimos|cambion|necralisk|isoplast|toroid|debt-bond|bono de deuda|scintillant|centelleante|thaumica|namalon|bapholite|travoride|pyrol|auron|coprun|ferros|nyth|sentirum|crimzian|azurite|veridos|marquise|star amarast|zodian|thyst|hesperon|trapezium|embolos|heciphron|dagonic|tiametrite|necrathene/.test(hay)) {
     return 'openworld';
   }
   return 'origin';
@@ -77,70 +74,58 @@ export async function getLiveResourcesPayload(force = false) {
     return cache.payload;
   }
 
-  const headers = { 'User-Agent': 'warframe-utility/1.0 (official-resources)', Accept: 'application/json' };
-  const [resEn, resEs] = await Promise.allSettled([
-    fetch(RESOURCES_EN_URL, { headers, signal: AbortSignal.timeout(12000) }),
-    fetch(RESOURCES_ES_URL, { headers, signal: AbortSignal.timeout(12000) }),
+  const headers = { 'User-Agent': 'warframe-utility/2.0 (official-resources)', Accept: 'application/json' };
+  const [deEnRes, deEsRes, texRes, wfcdRes] = await Promise.allSettled([
+    fetchDeManifest('ExportResources', 'en', force),
+    fetchDeManifest('ExportResources', 'es', force),
+    getDeTextureMap(force),
+    fetch(WFCD_RESOURCES_URL, { headers, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)),
   ]);
 
-  let enList = null;
-  let esList = null;
-  if (resEn.status === 'fulfilled' && resEn.value.ok) {
-    try { enList = await resEn.value.json(); } catch {}
-  }
-  if (resEs.status === 'fulfilled' && resEs.value.ok) {
-    try {
-      const parsed = await resEs.value.json();
-      if (Array.isArray(parsed)) {
-        esList = parsed.filter((x) => x && x.category === 'Resources');
-      }
-    } catch {}
-  }
+  const deEnList = deEnRes.status === 'fulfilled' ? (deEnRes.value?.ExportResources || []) : [];
+  const deEsList = deEsRes.status === 'fulfilled' ? (deEsRes.value?.ExportResources || []) : [];
+  const texMap = texRes.status === 'fulfilled' ? texRes.value : new Map();
+  const wfcdList = wfcdRes.status === 'fulfilled' && Array.isArray(wfcdRes.value) ? wfcdRes.value : [];
 
-  const primaryList = Array.isArray(enList) && enList.length ? enList : (Array.isArray(esList) ? esList : null);
-  if (!primaryList) {
+  if (!deEnList.length && !wfcdList.length) {
     if (cache.payload) return { ...cache.payload, _cached: true };
     throw new Error('No se pudo descargar el catálogo oficial de recursos');
   }
 
-  const esByUnique = new Map();
-  if (Array.isArray(esList)) {
-    for (const item of esList) {
-      if (item?.uniqueName) esByUnique.set(item.uniqueName, item);
-    }
-  }
+  const deEsByUnique = new Map(deEsList.filter((r) => r?.uniqueName).map((r) => [r.uniqueName, r]));
 
-  // Filtrar placeholders internos vacíos y deduplicar por nombre
-  const bestByName = new Map();
-  for (const r of primaryList) {
-    if (!r || !r.name) continue;
+  // Deduplicar WFCD Resources (trae drops oficiales + tipo Gem/Plant/Resource)
+  const wfcdByUnique = new Map();
+  const wfcdByName = new Map();
+  for (const r of wfcdList) {
+    if (!r?.name) continue;
     const hasDesc = Boolean(cleanText(r.description));
     const hasDrops = Array.isArray(r.drops) && r.drops.length > 0;
     if (!hasDesc && !hasDrops) continue;
     if (/^(entratifragment|entratilabdogtag|genericdojocolorpigment|hexsyndicatedogtag|plantitem|zarimandogtag)$/i.test(r.name)) continue;
-
+    if (r.uniqueName) wfcdByUnique.set(r.uniqueName, r);
     const key = r.name.toLowerCase().trim();
-    const prev = bestByName.get(key);
+    const prev = wfcdByName.get(key);
     if (!prev || scoreResourceForDedup(r) > scoreResourceForDedup(prev)) {
-      bestByName.set(key, r);
+      wfcdByName.set(key, r);
     }
   }
 
   const resources = [];
-  for (const r of bestByName.values()) {
-    const rEs = r.uniqueName ? esByUnique.get(r.uniqueName) : null;
-    const nameEn = r.name;
-    const nameEs = rEs?.name || nameEn;
+  const seenNames = new Set();
 
-    const parsedEs = splitDescAndLocation(rEs?.description || '');
-    const parsedEn = splitDescAndLocation(r.description || '');
+  const pushResource = ({ uniqueName, nameEn, nameEs, type, img, rawDescEs, rawDescEn, rawDrops, wiki, tradable }) => {
+    const key = nameEn.toLowerCase().trim();
+    if (!nameEn || seenNames.has(key)) return;
+    seenNames.add(key);
+
+    const parsedEs = splitDescAndLocation(rawDescEs || '');
+    const parsedEn = splitDescAndLocation(rawDescEn || '');
     const desc = parsedEs.desc || parsedEn.desc || '';
     const location = parsedEs.location || parsedEn.location || '';
-    const region = detectRegion(r, desc, location);
+    const region = detectRegion(uniqueName, nameEn, desc, location, rawDrops || []);
 
-    // Separar drops oficiales en misiones/contratos vs enemigos/contenedores
-    const rawDrops = (r.drops || []).filter((d) => d && d.location);
-    const sortedDrops = rawDrops.slice().sort((a, b) => (Number(b.chance) || 0) - (Number(a.chance) || 0));
+    const sortedDrops = (rawDrops || []).filter((d) => d && d.location).slice().sort((a, b) => (Number(b.chance) || 0) - (Number(a.chance) || 0));
     const seenMission = new Set();
     const seenEnemy = new Set();
     const missions = [];
@@ -152,11 +137,7 @@ export async function getLiveResourcesPayload(force = false) {
       const ch = Number.isFinite(chRaw)
         ? (chRaw > 1 ? Math.round(chRaw * 100) / 100 : Math.round(chRaw * 10000) / 100)
         : null;
-      const entry = {
-        w: loc,
-        c: ch,
-        r: d.rarity || undefined,
-      };
+      const entry = { w: loc, c: ch, r: d.rarity || undefined };
       if (isMissionDrop(loc)) {
         if (!seenMission.has(loc) && missions.length < 12) {
           seenMission.add(loc);
@@ -170,16 +151,56 @@ export async function getLiveResourcesPayload(force = false) {
 
     resources.push({
       name: nameEn,
-      es: nameEs !== nameEn ? nameEs : undefined,
-      type: r.type || 'Resource',
+      es: nameEs && nameEs !== nameEn ? nameEs : undefined,
+      type: type || 'Resource',
       region,
-      img: r.imageName || undefined,
+      img: img || undefined,
       desc: desc || undefined,
       location: location || undefined,
       missions,
       enemies,
-      wiki: r.wikiaUrl || undefined,
-      tradable: r.tradable === true ? true : undefined,
+      wiki: wiki || `https://wiki.warframe.com/w/${encodeURIComponent(nameEn.replace(/ /g, '_'))}`,
+      tradable: tradable === true ? true : undefined,
+    });
+  };
+
+  // 1. Primero incluir todos los recursos curados de WFCD enriquecidos con español directo de DE
+  for (const r of wfcdByName.values()) {
+    const deEs = r.uniqueName ? deEsByUnique.get(r.uniqueName) : null;
+    pushResource({
+      uniqueName: r.uniqueName,
+      nameEn: r.name,
+      nameEs: deEs?.name || r.name,
+      type: r.type || 'Resource',
+      img: r.imageName || (r.uniqueName ? texMap.get(r.uniqueName) : undefined),
+      rawDescEs: deEs?.description || '',
+      rawDescEn: r.description || '',
+      rawDrops: r.drops || [],
+      wiki: r.wikiaUrl,
+      tradable: r.tradable,
+    });
+  }
+
+  // 2. Sumar cualquier recurso NUEVO presente en el Public Export directo de DE (DÍA 0)
+  for (const rEn of deEnList) {
+    if (!rEn?.name || !rEn.uniqueName) continue;
+    const isRealResource = rEn.parentName === '/Lotus/Types/Items/MiscItems/ResourceItem'
+      || /\/Resources\/|\/Resource\//i.test(rEn.uniqueName);
+    if (!isRealResource) continue;
+    if (/Blueprint|Component|Neuroptics|Chassis|Systems|Scene|Sigil|Glyph|Captura|Fragment|Seed$/i.test(rEn.name)) continue;
+    const descEn = cleanText(rEn.description || '');
+    if (!descEn || !/(Location:|Ubicación:)/i.test(descEn + ' ' + (deEsByUnique.get(rEn.uniqueName)?.description || ''))) continue;
+    const rEs = deEsByUnique.get(rEn.uniqueName);
+    pushResource({
+      uniqueName: rEn.uniqueName,
+      nameEn: cleanText(rEn.name),
+      nameEs: cleanText(rEs?.name || rEn.name),
+      type: 'Resource',
+      img: texMap.get(rEn.uniqueName) || undefined,
+      rawDescEs: rEs?.description || '',
+      rawDescEn: rEn.description || '',
+      rawDrops: [],
+      tradable: false,
     });
   }
 
@@ -188,7 +209,7 @@ export async function getLiveResourcesPayload(force = false) {
   const payload = {
     meta: {
       live: true,
-      source: 'WFCD / Warframe Public Export Oficial (ES)',
+      source: 'Public Export Directo Digital Extremes (ES) + WFCD Drops',
       updatedAt: new Date(now).toISOString(),
       count: resources.length,
     },
