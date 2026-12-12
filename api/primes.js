@@ -15,6 +15,7 @@ import {
 } from './de-public-export.js';
 
 const DROPS_RELICS_URL = 'https://drops.warframestat.us/data/relics.json';
+const DROPS_MISSIONS_URL = 'https://drops.warframestat.us/data/missionRewards.json';
 const WFM_ASSETS_BASE = 'https://warframe.market/static/assets/';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
 
@@ -53,9 +54,10 @@ export async function getLivePrimesPayload(force = false) {
   }
 
   const headers = { 'User-Agent': 'warframe-utility/2.0 (official-primes)', Accept: 'application/json' };
-  const [wfmRes, relRes, wfEnRes, wfEsRes, wpEnRes, wpEsRes, texRes] = await Promise.allSettled([
+  const [wfmRes, relRes, misRes, wfEnRes, wfEsRes, wpEnRes, wpEsRes, texRes] = await Promise.allSettled([
     getWfmItemsCatalog(force),
     fetch(DROPS_RELICS_URL, { headers, signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.json() : null)),
+    fetch(DROPS_MISSIONS_URL, { headers, signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.json() : null)),
     fetchDeManifest('ExportWarframes', 'en', force),
     fetchDeManifest('ExportWarframes', 'es', force),
     fetchDeManifest('ExportWeapons', 'en', force),
@@ -65,6 +67,13 @@ export async function getLivePrimesPayload(force = false) {
 
   const wfm = wfmRes.status === 'fulfilled' ? wfmRes.value : null;
   const relicsRaw = relRes.status === 'fulfilled' && relRes.value ? (relRes.value.relics || []) : [];
+  const activeRelicsSet = new Set();
+  if (misRes.status === 'fulfilled' && misRes.value) {
+    const txt = JSON.stringify(misRes.value);
+    for (const m of txt.matchAll(/\b(Lith|Meso|Neo|Axi|Requiem)\s+([A-Z]\d+)\s+Relic\b/g)) {
+      activeRelicsSet.add(`${m[1]} ${m[2]}`);
+    }
+  }
   const wfEn = wfEnRes.status === 'fulfilled' ? (wfEnRes.value?.ExportWarframes || []) : [];
   const wfEs = wfEsRes.status === 'fulfilled' ? (wfEsRes.value?.ExportWarframes || []) : [];
   const wpEn = wpEnRes.status === 'fulfilled' ? (wpEnRes.value?.ExportWeapons || []) : [];
@@ -76,12 +85,13 @@ export async function getLivePrimesPayload(force = false) {
     throw new Error('No se pudo cargar el catálogo en vivo de warframe.market');
   }
 
-  // 1. Indexar reliquias Intact oficiales (para cada pieza Prime y para el modal de reliquias)
+  // 1. Indexar reliquias Intact oficiales (distinguiendo activas hoy vs vaulted)
   const relicsByPartName = new Map();
   const liveRelics = {};
   for (const rel of relicsRaw) {
     if (!rel || rel.state !== 'Intact') continue;
     const relId = `${rel.tier} ${rel.relicName}`;
+    const isActive = activeRelicsSet.size > 0 ? activeRelicsSet.has(relId) : true;
     const rewards = [];
     for (const rw of (rel.rewards || [])) {
       if (!rw?.itemName) continue;
@@ -92,7 +102,7 @@ export async function getLivePrimesPayload(force = false) {
       const wfmPart = wfm.bySlug.get(slug) || wfm.bySlug.get(slug.replace(/_blueprint$/, '')) || null;
       rewards.push([itemName, rar, Math.round(ch * 100) / 100, wfmPart?.slug || null]);
 
-      const entry = { id: relId, rar, ch: Math.round(ch * 100) / 100, av: true };
+      const entry = { id: relId, rar, ch: Math.round(ch * 100) / 100, av: isActive };
       const low = itemName.toLowerCase();
       if (!relicsByPartName.has(low)) relicsByPartName.set(low, []);
       relicsByPartName.get(low).push(entry);
@@ -102,10 +112,10 @@ export async function getLivePrimesPayload(force = false) {
         relicsByPartName.get(noBp).push(entry);
       }
     }
-    liveRelics[relId] = { t: rel.tier, av: true, r: rewards, loc: [] };
+    liveRelics[relId] = { t: rel.tier, av: isActive, r: rewards, loc: [] };
   }
   for (const arr of relicsByPartName.values()) {
-    arr.sort((a, b) => b.ch - a.ch);
+    arr.sort((a, b) => (Number(b.av) - Number(a.av)) || (b.ch - a.ch));
   }
 
   // 2. Construir todos los Sets Prime desde warframe.market v2 (incluye Kullervo Prime, Rauta Prime, Vitrica Prime, etc.)
@@ -175,12 +185,13 @@ export async function getLivePrimesPayload(force = false) {
         i18nExtras['name:' + pNameEn.toLowerCase()] = pNameEs;
       }
       const relList = (relicsByPartName.get(pNameEn.toLowerCase()) || []).slice(0, 6);
+      const partHasActive = relList.some((r) => r.av);
       return {
         name: pNameEn,
         slug: p.slug,
         d: p.ducats || 0,
         relics: relList,
-        vaulted: relList.length === 0 ? true : undefined,
+        vaulted: !partHasActive ? true : undefined,
       };
     });
 
@@ -189,7 +200,7 @@ export async function getLivePrimesPayload(force = false) {
       ? (WFM_ASSETS_BASE + s.i18n.en.icon)
       : (deMatch?.uniqueName ? texMap.get(deMatch.uniqueName) : undefined);
 
-    const anyRelicAvail = parts.some((p) => p.relics && p.relics.length > 0);
+    const anyRelicAvail = parts.some((p) => p.relics && p.relics.some((r) => r.av));
     const totalDucats = s.ducats || parts.reduce((acc, p) => acc + (p.d || 0), 0);
 
     primes.push({

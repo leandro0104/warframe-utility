@@ -418,7 +418,7 @@ export function arcanes(root) {
       loading = true;
       renderSyncPanel();
       try {
-        const r = await fetch('/api/arcanes' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+        const r = await fetch('/api/arcanes?v=2' + (force ? '&refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
         if (r.ok) {
           const j = await r.json();
           if (j?.arcanes?.length) {
@@ -684,7 +684,7 @@ export function mods(root) {
     loading = true;
     renderSyncPanel();
     try {
-      const r = await fetch('/api/mods' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      const r = await fetch('/api/mods?v=2' + (force ? '&refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
       if (r.ok) {
         const j = await r.json();
         if (j && Array.isArray(j.mods) && j.mods.length) {

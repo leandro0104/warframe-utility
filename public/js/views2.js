@@ -1491,7 +1491,7 @@ export function farm(root) {
     loading = true;
     renderFarmSyncPanel();
     try {
-      const r = await fetch('/api/resources' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      const r = await fetch('/api/resources?v=2' + (force ? '&refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
       if (r.ok) {
         const j = await r.json();
         if (j && Array.isArray(j.resources) && j.resources.length) {
@@ -1772,17 +1772,18 @@ export function warframes(root) {
     loading = true;
     renderSyncPanel();
     try {
-      const r = await fetch('/api/warframes' + (force ? '?refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
+      const r = await fetch('/api/warframes?v=2' + (force ? '&refresh=1' : ''), { cache: force ? 'no-store' : 'default' });
       if (r.ok) {
         const j = await r.json();
         if (j?.frames?.length) {
-          // Conservar reliquias/fuentes detalladas de D.frames cuando existan y fusionar con los Warframes nuevos en vivo
+          // Para Primes usar las reliquias y estado Vaulted en vivo; para base conservar fuentes detalladas de D.frames
           const staticByName = new Map((D.frames || []).map((f) => [f.name.toLowerCase(), f]));
           const merged = j.frames.map((lf) => {
             const st = staticByName.get(lf.name.toLowerCase());
+            const hasLiveRelics = lf.prime && Array.isArray(lf.parts) && lf.parts.some((p) => p.relics?.length);
             return {
               ...lf,
-              parts: (st?.parts?.length ? st.parts : lf.parts) || [],
+              parts: hasLiveRelics ? lf.parts : ((st?.parts?.length ? st.parts : lf.parts) || []),
             };
           });
           liveFramesCache = { meta: j.meta, frames: merged };
@@ -1813,7 +1814,8 @@ export function warframes(root) {
       <div class="prime-summary-line"><span class="muted small">Mostrando <b>${list.length}</b> de <b>${framesList.length}</b> Warframes oficiales</span></div>
       <div class="grid tiles small">${list.map((f) => {
         const fNameEs = f.es || t(f.name, f.name);
-        return `<button class="tile frame" data-f="${esc(f.name)}">${img(imgC(f.img), 'fi', f.name)}<b>${esc(fNameEs)}</b>${f.prime ? `<span class="badge ${f.vaulted ? 'vault' : 'ok'}">${f.vaulted ? '🔒 Vaulted' : 'Prime'}</span>` : ''}</button>`;
+        const fImg = !f.img ? '' : /^https?:\/\//i.test(f.img) ? f.img : imgC(f.img);
+        return `<button class="tile frame" data-f="${esc(f.name)}">${img(fImg, 'fi', f.name)}<b>${esc(fNameEs)}</b>${f.prime ? `<span class="badge ${f.vaulted ? 'vault' : 'ok'}">${f.vaulted ? '🔒 Vaulted' : 'Prime'}</span>` : ''}</button>`;
       }).join('')}</div>`;
   }
 
@@ -1857,8 +1859,9 @@ function showFrame(f) {
     ? f.parts.map((p) => `<div class="partbox"><h4>${esc(t(p.name, p.name))} ${p.vaulted ? '<span class="badge vault">Vaulted</span>' : ''}</h4>${renderPartSources(p)}</div>`).join('')
     : `<p class="muted">${esc(FALLBACK[f.name] || 'No figura en las tablas directas de misión (Mercado, Dojo, aventura o evento especial). Consulta la wiki para el método exacto.')}</p>`;
   const prim = f.prime ? D.primes.find((s) => s.set === f.name) : null;
+  const fImg = !f.img ? '' : /^https?:\/\//i.test(f.img) ? f.img : imgC(f.img);
 
-  openModal(`<div class="m-head">${img(imgC(f.img), 'm-img', f.name)}<div><h2>${esc(frameNameEs)}</h2>
+  openModal(`<div class="m-head">${img(fImg, 'm-img', f.name)}<div><h2>${esc(frameNameEs)}</h2>
     <p class="muted">${esc(desc)}</p>
     <p class="statrow"><span>❤️ ${hp ?? '—'}</span><span>🛡️ ${sh ?? '—'}</span><span>🪖 ${ar ?? '—'}</span><span>⚡ ${en ?? '—'}</span>${f.price ? `<span>🏭 ${fmt(f.price)} créditos</span>` : ''}</p></div></div>
     ${prim?.slug ? `<p>Valor del set Prime en mercado (en vivo): ${platBtn(prim.slug, price(prim.slug))}</p>` : ''}

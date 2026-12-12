@@ -6,6 +6,7 @@ import { fetchDeManifest, getDeTextureMap, cleanDeText } from './de-public-expor
 
 const WFCD_FRAMES_URL = 'https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/Warframes.json';
 const DROPS_RELICS_URL = 'https://drops.warframestat.us/data/relics.json';
+const DROPS_MISSIONS_URL = 'https://drops.warframestat.us/data/missionRewards.json';
 const CACHE_TTL_MS = 60 * 60 * 1000; // 1 hora
 
 let cache = {
@@ -17,20 +18,41 @@ function normalizeItemName(s = '') {
   return String(s).replace(/<[^>]+>/g, '').trim();
 }
 
-function buildRelicDropsByPart(relicsJson) {
-  // Mapea "kullervo prime blueprint" / "kullervo prime chassis" / etc. -> lista de reliquias Intact ordenadas por %
+function extractActiveRelicIds(missionRewardsJson) {
+  const active = new Set();
+  if (!missionRewardsJson) return active;
+  const txt = JSON.stringify(missionRewardsJson);
+  for (const m of txt.matchAll(/\b(Lith|Meso|Neo|Axi|Requiem)\s+([A-Z]\d+)\s+Relic\b/g)) {
+    active.add(`${m[1]} ${m[2]}`);
+  }
+  return active;
+}
+
+function rarityFromChance(ch) {
+  if (ch >= 20) return 'Common';
+  if (ch >= 8) return 'Uncommon';
+  return 'Rare';
+}
+
+function buildRelicDropsByPart(relicsJson, activeRelicsSet) {
   const byPart = new Map();
   const list = Array.isArray(relicsJson?.relics) ? relicsJson.relics : [];
   for (const rel of list) {
     if (!rel || rel.state !== 'Intact') continue;
-    const relName = `${rel.tier} ${rel.relicName} Relic`;
+    const relId = `${rel.tier} ${rel.relicName}`;
+    const isActive = activeRelicsSet.has(relId);
     for (const rw of (rel.rewards || [])) {
       if (!rw?.itemName) continue;
       const rawName = String(rw.itemName).trim();
-      const ch = Number(rw.chance);
+      const ch = Number(rw.chance) || 0;
+      const rar = rarityFromChance(ch);
       const entry = {
-        l: `${relName} (${rw.rarity || 'Intact'})`,
-        c: Number.isFinite(ch) ? Math.round(ch * 100) / 100 : null,
+        id: relId,
+        rar,
+        ch: Math.round(ch * 100) / 100,
+        av: isActive,
+        l: `${relId} (${rar}${isActive ? '' : ' · Vaulted'})`,
+        c: Math.round(ch * 100) / 100,
       };
       const addKey = (k) => {
         if (!byPart.has(k)) byPart.set(k, []);
@@ -38,14 +60,14 @@ function buildRelicDropsByPart(relicsJson) {
       };
       const low = rawName.toLowerCase();
       addKey(low);
-      // También indexar sin " Blueprint" para Neuroptics/Chassis/Systems
       if (/ (neuroptics|chassis|systems) blueprint$/i.test(low)) {
         addKey(low.replace(/ blueprint$/i, ''));
       }
     }
   }
   for (const arr of byPart.values()) {
-    arr.sort((a, b) => (b.c || 0) - (a.c || 0));
+    // Primero reliquias activas hoy, luego mayor probabilidad
+    arr.sort((a, b) => (Number(b.av) - Number(a.av)) || (b.ch - a.ch));
   }
   return byPart;
 }
@@ -57,19 +79,21 @@ export async function getLiveWarframesPayload(force = false) {
   }
 
   const headers = { 'User-Agent': 'warframe-utility/2.0 (official-warframes)', Accept: 'application/json' };
-  const [deEnRes, deEsRes, texRes, wfcdRes, relRes] = await Promise.allSettled([
+  const [deEnRes, deEsRes, texRes, wfcdRes, relRes, misRes] = await Promise.allSettled([
     fetchDeManifest('ExportWarframes', 'en', force),
     fetchDeManifest('ExportWarframes', 'es', force),
     getDeTextureMap(force),
     fetch(WFCD_FRAMES_URL, { headers, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)),
     fetch(DROPS_RELICS_URL, { headers, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)),
+    fetch(DROPS_MISSIONS_URL, { headers, signal: AbortSignal.timeout(10000) }).then((r) => (r.ok ? r.json() : null)),
   ]);
 
   const deEn = deEnRes.status === 'fulfilled' ? (deEnRes.value?.ExportWarframes || []) : [];
   const deEs = deEsRes.status === 'fulfilled' ? (deEsRes.value?.ExportWarframes || []) : [];
   const texMap = texRes.status === 'fulfilled' ? texRes.value : new Map();
   const wfcdList = wfcdRes.status === 'fulfilled' && Array.isArray(wfcdRes.value) ? wfcdRes.value : [];
-  const relicsByPart = relRes.status === 'fulfilled' && relRes.value ? buildRelicDropsByPart(relRes.value) : new Map();
+  const activeRelicsSet = misRes.status === 'fulfilled' && misRes.value ? extractActiveRelicIds(misRes.value) : new Set();
+  const relicsByPart = relRes.status === 'fulfilled' && relRes.value ? buildRelicDropsByPart(relRes.value, activeRelicsSet) : new Map();
 
   if (!deEn.length && !wfcdList.length) {
     if (cache.payload) return { ...cache.payload, _cached: true };
@@ -97,26 +121,21 @@ export async function getLiveWarframesPayload(force = false) {
     const nameEs = normalizeItemName(wEs?.name || nameEn);
     const isPrime = /\bPrime\b/i.test(nameEn);
 
-    // Partes y drops: para Primes priorizar reliquias en vivo de drops.warframestat.us
+    // Partes y drops: para Primes devolver reliquias clickeables con estado real activo/vaulted
     let parts = [];
+    let hasAnyActiveRelic = false;
     if (isPrime) {
       const primePieces = ['Blueprint', 'Neuroptics', 'Chassis', 'Systems'];
       parts = primePieces.map((piece) => {
         const fullName = `${nameEn} ${piece}`;
-        const liveDrops = relicsByPart.get(fullName.toLowerCase()) || relicsByPart.get(`${fullName.toLowerCase()} blueprint`) || [];
-        const wfcdComp = (wfcd?.components || []).find((c) => (c.name || '').toLowerCase() === piece.toLowerCase());
-        const fallbackDrops = (wfcdComp?.drops || [])
-          .filter((d) => d && d.location)
-          .sort((a, b) => (Number(b.chance) || 0) - (Number(a.chance) || 0))
-          .slice(0, 6)
-          .map((d) => {
-            const ch = Number(d.chance);
-            return { l: String(d.location).trim(), c: Number.isFinite(ch) ? (ch > 1 ? Math.round(ch * 100) / 100 : Math.round(ch * 10000) / 100) : null };
-          });
+        const liveRelics = relicsByPart.get(fullName.toLowerCase()) || relicsByPart.get(`${fullName.toLowerCase()} blueprint`) || [];
+        const partActive = liveRelics.some((r) => r.av);
+        if (partActive) hasAnyActiveRelic = true;
         return {
           name: fullName,
-          vaulted: wfcd?.vaulted && !liveDrops.length ? true : undefined,
-          drops: liveDrops.length ? liveDrops.slice(0, 6) : fallbackDrops,
+          vaulted: liveRelics.length > 0 ? (!partActive || undefined) : (wfcd?.vaulted || undefined),
+          relics: liveRelics.slice(0, 6).map(({ id, rar, ch, av }) => ({ id, rar, ch, av })),
+          drops: liveRelics.slice(0, 6).map(({ l, c }) => ({ l, c })),
         };
       });
     } else if (wfcd?.components?.length) {
@@ -142,7 +161,12 @@ export async function getLiveWarframesPayload(force = false) {
     })).filter((ab) => ab.n);
 
     const imgUrl = wfcd?.imageName || texMap.get(wEn.uniqueName) || undefined;
-    const isVaulted = isPrime ? (parts.every((p) => !p.drops.length) && (wfcd?.vaulted ?? false)) : false;
+    // Un Warframe Prime está Vaulted si ninguna de sus partes cae en una reliquia activa hoy
+    const isVaulted = isPrime
+      ? (activeRelicsSet.size > 0 ? !hasAnyActiveRelic : Boolean(wfcd?.vaulted))
+      : false;
+    const rawPassive = cleanDeText(wEs?.passiveDescription || wEn.passiveDescription || wfcd?.passiveDescription || '');
+    const passive = rawPassive && !/\|[A-Z0-9_]+\|/.test(rawPassive) ? rawPassive : undefined;
 
     frames.push({
       name: nameEn,
@@ -157,7 +181,7 @@ export async function getLiveWarframesPayload(force = false) {
       en: wEn.power ?? wfcd?.power,
       spd: wEn.sprintSpeed ?? wfcd?.sprintSpeed,
       desc: cleanDeText(wEs?.description || wEn.description || wfcd?.description || '').slice(0, 260) || undefined,
-      passive: cleanDeText(wEs?.passiveDescription || wEn.passiveDescription || wfcd?.passiveDescription || '') || undefined,
+      passive,
       abilities: abilities.length ? abilities : undefined,
       price: wfcd?.buildPrice || undefined,
       wiki: wfcd?.wikiaUrl || `https://wiki.warframe.com/w/${encodeURIComponent(nameEn.replace(/ /g, '_'))}`,
@@ -214,7 +238,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader(
       'Cache-Control',
-      force ? 'no-cache, no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+      force ? 'no-cache, no-store' : 'public, max-age=60, s-maxage=600, stale-while-revalidate=3600'
     );
     return res.status(200).json(payload);
   } catch (e) {

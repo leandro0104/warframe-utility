@@ -1,7 +1,7 @@
 import { $, D, P } from './util.js';
 import './ui.js';
-import * as V1 from './views1.js?v=28.0';
-import * as V2 from './views2.js?v=27.6';
+import * as V1 from './views1.js?v=28.2';
+import * as V2 from './views2.js?v=28.2';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=26.4';
 import { notificationsView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=28.0';
 
@@ -82,7 +82,7 @@ P.reloadPrices = async (force = true) => {
 // Sincronización en vivo día 0 de Sets Prime, Reliquias, Warframes y Armas nuevas directo de Digital Extremes (/api/primes)
 async function loadLivePrimesCatalog(force = false) {
   try {
-    const q = force ? '?refresh=1' : '';
+    const q = force ? '?v=2&refresh=1' : '?v=2';
     const res = await fetch('/api/primes' + q, { cache: force ? 'no-store' : 'default' });
     if (!res.ok) return false;
     const j = await res.json();
@@ -120,8 +120,8 @@ async function loadLivePrimesCatalog(force = false) {
         bySet.set(k, lp);
         addedPrimes++;
       } else {
-        // Actualizar estado vaulted y reliquias si hay reliquias activas nuevas
-        if (lp.vaulted === false) prev.vaulted = false;
+        // Actualizar estado vaulted y reliquias con los datos en vivo de hoy
+        prev.vaulted = lp.vaulted;
         if (Array.isArray(lp.parts) && lp.parts.length && Array.isArray(prev.parts)) {
           const prevParts = new Map(prev.parts.map((pp) => [pp.slug, pp]));
           for (const lpart of lp.parts) {
