@@ -338,7 +338,7 @@ const ARCANE_SOURCES = [
 
 export function arcanes(root) {
   const S = { q: '', type: 'all', rarity: 'all', source: 'all', sort: 'price', limit: 48 };
-  let allArcanes = liveArcanesCache?.arcanes || (D.arcanes || []);
+  let allArcanes = liveArcanesCache?.arcanes || [];
   let liveMeta = liveArcanesCache?.meta || null;
   let loading = !liveArcanesCache;
 
@@ -463,6 +463,10 @@ export function arcanes(root) {
   function draw() {
     renderSyncPanel();
     $('.status', root).innerHTML = priceStatus();
+    if (loading && !allArcanes.length) {
+      $('.results', root).innerHTML = `<div class="notice">⏳ Sincronizando catálogo oficial de Arcanos en vivo desde Digital Extremes…</div>`;
+      return;
+    }
     const q = norm(S.q);
     let list = allArcanes.filter((a) => {
       if (S.source !== 'all' && a.sourceKey !== S.source) return false;
@@ -588,7 +592,7 @@ const RARITY_ORDER = { Legendary: 4, Rare: 3, Uncommon: 2, Common: 1 };
 export function mods(root) {
   const S = { q: '', rarity: 'all', type: 'all', trade: 'all', sort: 'price', view: 'grid', limit: 60 };
   let liveMeta = liveModsCache?.meta || null;
-  let allMods = liveModsCache?.mods || (D.mods || []);
+  let allMods = liveModsCache?.mods || [];
   let loading = !liveModsCache;
 
   root.innerHTML = `
@@ -753,6 +757,10 @@ export function mods(root) {
   function draw() {
     renderSyncPanel();
     $('.status', root).innerHTML = priceStatus();
+    if (loading && !allMods.length) {
+      $('.results', root).innerHTML = `<div class="notice">⏳ Sincronizando catálogo oficial de Mods en vivo desde Digital Extremes…</div>`;
+      return;
+    }
     const q = norm(S.q);
 
     let list = allMods.filter((m) => {
@@ -1126,12 +1134,12 @@ export function home(root) {
 
   function draw() {
     $('.status', root).innerHTML = priceStatus();
-    const topSets = D.primes.filter((s) => s.slug && price(s.slug) != null).sort((a, b) => price(b.slug) - price(a.slug)).slice(0, 8);
-    const topArc = D.arcanes
+    const topSets = (D.primes || []).filter((s) => s.slug && price(s.slug) != null).sort((a, b) => price(b.slug) - price(a.slug)).slice(0, 8);
+    const topArc = (D.arcanes || [])
       .filter((a) => a.slug && (homeLivePrices[a.slug]?.maxPrice || price(a.slug) != null))
       .sort((a, b) => (homeLivePrices[b.slug]?.maxPrice ?? price(b.slug) ?? 0) - (homeLivePrices[a.slug]?.maxPrice ?? price(a.slug) ?? 0))
       .slice(0, 8);
-    const topMods = D.mods
+    const topMods = (D.mods || [])
       .filter((m) => m.slug && m.tradable !== false && (homeLivePrices[m.slug]?.maxPrice || price(m.slug) != null))
       .sort((a, b) => (homeLivePrices[b.slug]?.maxPrice ?? price(b.slug) ?? 0) - (homeLivePrices[a.slug]?.maxPrice ?? price(a.slug) ?? 0))
       .slice(0, 8);

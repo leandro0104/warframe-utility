@@ -1,7 +1,7 @@
 import { $, D, P } from './util.js';
 import './ui.js';
-import * as V1 from './views1.js?v=28.2';
-import * as V2 from './views2.js?v=28.2';
+import * as V1 from './views1.js?v=28.3';
+import * as V2 from './views2.js?v=28.3';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=26.4';
 import { notificationsView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=28.0';
 
@@ -29,14 +29,14 @@ let refresh = null;
 const view = $('#view');
 
 async function loadData() {
+  // Solo se cargan los auxiliares que ninguna API pública expone directamente
+  // (Arcanos, Mods, Warframes, Recursos y Primes se sincronizan en vivo desde /api/*)
   const files = {
     mk: 'market',
     cat: 'catalog',
     relics: 'relics',
     primes: 'primes',
     frames: 'warframes',
-    arcanes: 'arcanes',
-    mods: 'mods',
     res: 'resources',
     relicfarm: 'relicfarm',
     rivens: 'rivens',
@@ -44,6 +44,8 @@ async function loadData() {
     i18n: 'i18n',
     arbySchedule: 'arbitration_schedule'
   };
+  D.arcanes = [];
+  D.mods = [];
   await Promise.all(Object.entries(files).map(async ([k, f]) => {
     try {
       D[k] = await (await fetch(`/data/${f}.json`)).json();
@@ -183,9 +185,13 @@ async function boot() {
   route();
   addEventListener('hashchange', route);
 
-  // Hidratar Sets Prime, Reliquias, Warframes y Armas nuevas día 0 desde DE Public Export (/api/primes)
-  loadLivePrimesCatalog(false).then((ok) => {
-    if (ok && refresh && !document.activeElement?.matches('input,select')) refresh();
+  // Hidratar en vivo día 0 desde DE Public Export (/api/primes + /api/arcanes + /api/mods para Home, Ctrl+K y Builds)
+  Promise.allSettled([
+    loadLivePrimesCatalog(false),
+    fetch('/api/arcanes?v=2').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.arcanes?.length) D.arcanes = j.arcanes; }),
+    fetch('/api/mods?v=2').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.mods?.length) D.mods = j.mods; }),
+  ]).then(() => {
+    if (refresh && !document.activeElement?.matches('input,select')) refresh();
   });
 
   // Monitoreo de notificaciones en tiempo real en segundo plano

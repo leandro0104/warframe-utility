@@ -191,30 +191,7 @@ for (const w of Warframes.filter((x) => x.category === 'Warframes')) {
 }
 fs.writeFileSync(path.join(OUT, 'warframes.json'), JSON.stringify(frames));
 
-// ---------- arcanes.json
-const arcanes = Arcanes.filter((a) => a.name && a.type !== 'Arcane' && a.tradable !== undefined || a.drops || true).filter((a) => a.name).map((a) => {
-  const slug = nameToSlug[a.name.toLowerCase()];
-  const last = a.levelStats?.[a.levelStats.length - 1]?.stats?.join(' ') || '';
-  return {
-    name: a.name, slug: slug || null, type: a.type, rarity: a.rarity, img: a.imageName, effect: last.replace(/<[^>]+>/g, ''),
-    drops: (a.drops || []).slice().sort((x, y) => y.chance - x.chance).slice(0, 8).map((d) => ({ l: d.location, c: d.chance, r: d.rarity })),
-  };
-}).filter((a, i, arr) => arr.findIndex((z) => z.name === a.name) === i);
-fs.writeFileSync(path.join(OUT, 'arcanes.json'), JSON.stringify(arcanes));
-
-// ---------- mods.json (solo comerciables)
-const mods = [];
-for (const m of Mods) {
-  if (!m.name || m.category !== 'Mods') continue;
-  const slug = nameToSlug[m.name.toLowerCase()];
-  if (!slug || !mk[slug].t?.includes('mod')) continue;
-  mods.push({
-    name: m.name, slug, rarity: m.rarity, type: m.type, img: m.imageName, polarity: m.polarity, compat: m.compatName, max: m.fusionLimit,
-    drops: top(m.name, 4).map(({ q, ...o }) => o),
-    transmutable: undefined,
-  });
-}
-fs.writeFileSync(path.join(OUT, 'mods.json'), JSON.stringify(mods));
+// arcanes.json y mods.json eliminados: ahora se sirven 100% en vivo desde /api/arcanes y /api/mods (DE Public Export)
 
 // ---------- resources.json (para "mejor lugar para farmear")
 const RES = ['Orokin Cell', 'Neurodes', 'Argon Crystal', 'Control Module', 'Gallium', 'Morphics', 'Neural Sensors', 'Polymer Bundle', 'Tellurium', 'Plastids', 'Rubedo', 'Ferrite', 'Nano Spores', 'Salvage', 'Alloy Plate', 'Circuits', 'Detonite Injector', 'Fieldron', 'Mutagen Sample', 'Cryotic', 'Oxium', 'Pyrol', 'Nitain Extract', 'Forma Blueprint', 'Void Traces', 'Kuva', 'Orokin Cell', 'Hexenon', 'Isos', 'Entrati Lanthorn', 'Detonite Injector', 'Credits Cache', 'Endo', 'Steel Essence', 'Ayatan Star', 'Tauforged Relic'];
@@ -266,11 +243,5 @@ for (const m of Mods) if (m.name && m.imageName) modimg[m.name.toLowerCase()] = 
 for (const a of Arcanes) if (a.name && a.imageName) modimg[a.name.toLowerCase()] = { w: a.imageName, r: a.rarity };
 for (const [slug, it] of Object.entries(mk)) { const k = it.n.toLowerCase(); if (modimg[k]) modimg[k].i = it.i; else modimg[k] = { i: it.i }; modimg[k].s = slug; }
 fs.writeFileSync(path.join(OUT, 'modimg.json'), JSON.stringify(modimg));
-// ---------- crawl list para precios (usado por server.mjs)
-const crawl = { primeSets: [], primeParts: [], arcanes: [], mods: [] };
-for (const p of primes) { if (p.slug) crawl.primeSets.push(p.slug); for (const x of p.parts) if (x.slug) crawl.primeParts.push(x.slug); }
-for (const a of arcanes) if (a.slug) crawl.arcanes.push(a.slug);
-for (const m of mods) if (['Rare', 'Legendary'].includes(m.rarity)) crawl.mods.push(m.slug);
-fs.writeFileSync(path.join(OUT, 'crawl.json'), JSON.stringify(crawl));
-
-console.log({ market: Object.keys(mk).length, catalog: Object.keys(catalog).length, relics: Object.keys(relics).length, primes: primes.length, frames: frames.length, arcanes: arcanes.length, mods: mods.length, resources: resources.length, crawl: Object.fromEntries(Object.entries(crawl).map(([k, v]) => [k, v.length])) });
+// crawl.json eliminado: precios se sincronizan en vivo vía WFInfo + warframe.market
+console.log({ market: Object.keys(mk).length, catalog: Object.keys(catalog).length, relics: Object.keys(relics).length, primes: primes.length, frames: frames.length, resources: resources.length });

@@ -366,7 +366,7 @@ function hydrateBuildsLiveData() {
   const tasks = [];
   if (!buildsLiveModsMap) {
     tasks.push(
-      fetch('/api/mods')
+      fetch('/api/mods?v=2')
         .then((r) => (r.ok ? r.json() : null))
         .then((j) => {
           if (j && Array.isArray(j.mods)) {
@@ -376,8 +376,17 @@ function hydrateBuildsLiveData() {
             }
             buildsLiveModsMap = map;
             buildsLiveModsMeta = j.meta || { live: true, count: j.mods.length };
+            if (!D.mods?.length) D.mods = j.mods;
           }
         })
+        .catch(() => {})
+    );
+  }
+  if (!D.arcanes?.length) {
+    tasks.push(
+      fetch('/api/arcanes?v=2')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j) => { if (j?.arcanes?.length) D.arcanes = j.arcanes; })
         .catch(() => {})
     );
   }
@@ -1425,7 +1434,7 @@ function mergeResourcesWithStatic(liveList) {
 }
 
 export function farm(root) {
-  let allResources = mergeResourcesWithStatic(liveResourcesCache?.resources);
+  let allResources = liveResourcesCache?.resources ? mergeResourcesWithStatic(liveResourcesCache.resources) : [];
   let liveMeta = liveResourcesCache?.meta || null;
   let loading = !liveResourcesCache;
   let tab = 'res';
@@ -1548,6 +1557,11 @@ export function farm(root) {
       res.innerHTML = `<div class="seg wrap">${['Lith', 'Meso', 'Neo', 'Axi', 'Requiem'].map((tierKey) => `<button data-t="${tierKey}" class="${tierKey === tier ? 'on' : ''}">${tierKey}</button>`).join('')}</div>
       <article class="card wide"><header><div class="relic-ico ${tier}">${tier}</div><div><h3>Mejores nodos para reliquias ${tier}</h3><p class="muted small">Probabilidad acumulada de reliquias ${tier} por rotación (≈100% asegura prácticamente una reliquia en esa rotación).</p></div></header>
       <ul class="srcs">${(D.relicfarm[tier] || []).map((f) => `<li><span class="k">🎯</span><span class="w">${esc(f.w)} (${esc(f.mode)}${f.rot ? ' · rot. ' + esc(f.rot) : ''}) <small>${f.n} reliquias distintas</small></span><span class="c">${f.c}%</span></li>`).join('')}</ul></article>`;
+      return;
+    }
+
+    if (loading && !allResources.length) {
+      res.innerHTML = `<div class="notice">⏳ Sincronizando catálogo oficial de Recursos en vivo desde Digital Extremes…</div>`;
       return;
     }
 
@@ -1710,7 +1724,7 @@ let liveFramesCache = null;
 
 export function warframes(root) {
   const S = { q: '', kind: 'all' };
-  let framesList = liveFramesCache?.frames || (D.frames || []);
+  let framesList = liveFramesCache?.frames || [];
   let liveMeta = liveFramesCache?.meta || null;
   let loading = !liveFramesCache;
 
@@ -1799,6 +1813,10 @@ export function warframes(root) {
 
   function draw() {
     renderSyncPanel();
+    if (loading && !framesList.length) {
+      $('.results', root).innerHTML = `<div class="notice">⏳ Sincronizando catálogo oficial de Warframes en vivo desde Digital Extremes…</div>`;
+      return;
+    }
     const q = norm(S.q);
     const list = framesList.filter((f) => {
       if (S.kind === 'base' && f.prime) return false;
