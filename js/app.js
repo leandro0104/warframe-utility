@@ -3,7 +3,7 @@ import './ui.js';
 import * as V1 from './views1.js?v=28.5';
 import * as V2 from './views2.js?v=28.5';
 import { worldStateView, fetchWorldState } from './viewStatus.js?v=28.5';
-import { duviriMapView } from './viewDuviri.js?v=28.5';
+import { duviriMapView } from './viewDuviri.js?v=28.6';
 import { notificationsView, initGlobalSearch, checkBackgroundNotifications } from './tennoTools.js?v=28.5';
 
 // Limpieza de caché de tema previo

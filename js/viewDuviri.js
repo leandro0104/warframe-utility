@@ -93,13 +93,28 @@ const EXTRA_DUVIRI_RESOURCES = [
   },
 ];
 
+// Cálculo determinista oficial del ciclo de Duviri (rotación fija cada 2h exactas: Sorrow -> Fear -> Joy -> Anger -> Envy)
+const DUVIRI_CYCLE_MS = 2 * 60 * 60 * 1000;
+const DUVIRI_ROTATION = ['sorrow', 'fear', 'joy', 'anger', 'envy'];
+
+function computeExactDuviriCycle(nowMs = Date.now()) {
+  const bucket = Math.floor(nowMs / DUVIRI_CYCLE_MS);
+  const state = DUVIRI_ROTATION[((bucket % 5) + 5) % 5];
+  return {
+    state,
+    activation: new Date(bucket * DUVIRI_CYCLE_MS).toISOString(),
+    expiry: new Date((bucket + 1) * DUVIRI_CYCLE_MS).toISOString(),
+  };
+}
+
 export function duviriMapView(root) {
   let mapData = duviriMapCache;
   let loading = !mapData;
   let loadError = null;
 
-  let liveSpiral = null;      // 'joy' | 'anger' | 'envy' | 'sorrow' | 'fear'
-  let liveExpiry = null;
+  const initialCycle = computeExactDuviriCycle();
+  let liveSpiral = initialCycle.state; // 'joy' | 'anger' | 'envy' | 'sorrow' | 'fear'
+  let liveExpiry = initialCycle.expiry;
   let selectedSpiral = 'live'; // 'live' o uno de los 5 espirales
   let filterQ = '';
   let showLandmarks = true;
@@ -203,7 +218,12 @@ export function duviriMapView(root) {
 
   function getEffectiveSpiral() {
     if (selectedSpiral !== 'live') return selectedSpiral;
-    return liveSpiral || 'joy';
+    if (!liveExpiry || Date.now() >= new Date(liveExpiry).getTime()) {
+      const fresh = computeExactDuviriCycle();
+      liveSpiral = fresh.state;
+      liveExpiry = fresh.expiry;
+    }
+    return liveSpiral || computeExactDuviriCycle().state;
   }
 
   function renderSyncPanel() {
@@ -425,11 +445,14 @@ export function duviriMapView(root) {
   }
 
   async function loadAll() {
-    // 1. Cargar Espiral de Duviri en vivo
+    // 1. Sincronizar Espiral de Duviri con la API en vivo (solo si no expiró; si falla o está vencida, prevalece el reloj exacto)
     fetchWorldState().then((ws) => {
-      if (ws?.duviriCycle?.state) {
-        liveSpiral = String(ws.duviriCycle.state).toLowerCase();
-        liveExpiry = ws.duviriCycle.expiry || null;
+      const dc = ws?.duviriCycle;
+      const st = dc?.state ? String(dc.state).toLowerCase() : '';
+      const expMs = dc?.expiry ? new Date(dc.expiry).getTime() : 0;
+      if (SPIRALS[st] && expMs > Date.now()) {
+        liveSpiral = st;
+        liveExpiry = dc.expiry;
         if (root.isConnected) {
           renderSpiralBanner();
           renderMarkers();
@@ -630,7 +653,15 @@ export function duviriMapView(root) {
     }
     const cd = $('#duviri-spiral-countdown', root);
     if (cd && liveExpiry) {
-      cd.textContent = `⏱️ ${formatCountdown(liveExpiry)}`;
+      if (Date.now() >= new Date(liveExpiry).getTime()) {
+        const next = computeExactDuviriCycle();
+        liveSpiral = next.state;
+        liveExpiry = next.expiry;
+        renderSpiralBanner();
+        renderMarkers();
+      } else {
+        cd.textContent = `⏱️ ${formatCountdown(liveExpiry)}`;
+      }
     }
   }, 1000);
 
