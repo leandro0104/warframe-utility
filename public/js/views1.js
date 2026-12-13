@@ -1,6 +1,6 @@
 import { $, $$, esc, D, P, img, imgM, imgC, fmt, plat, platBtn, price, chance, rar, slugImg, srcList, modImg, debounce, norm, t } from './util.js';
 import { TYPE_ES, translateLocation } from './lang.js';
-import { formatCountdown, fetchWorldState, translateStreamTitle, getTwitchDropsSchedule, formatChileDateTime, formatChileTimeRange } from './viewStatus.js?v=28.5';
+import { formatCountdown, fetchWorldState, translateStreamTitle, getTwitchDropsSchedule, formatChileDateTime, formatChileTimeRange, renderCascadeBannersHtml } from './viewStatus.js?v=28.7';
 
 const relicChip = (r) => `<button class="chip relic ${r.rar?.toLowerCase()}" data-act="relic" data-relic="${esc(r.id)}" title="${esc(r.id)} · ${esc(r.rar)} · ${chance(r.ch)}${r.av ? '' : ' · vaulted'}">${esc(r.id)}<small>${chance(r.ch)}</small></button>`;
 
@@ -913,66 +913,7 @@ export function mods(root) {
 // ========================= HOME =========================
 function drawHomeCascade(el, ws) {
   if (!ws || !ws.fissures) return;
-  const now = Date.now();
-  const activeFissures = (ws.fissures || []).filter((f) => f.expiry && new Date(f.expiry).getTime() > now);
-  const isCascade = (f) => /cascade|cascada/i.test(f.missionType || '') || /cascade|cascada/i.test(f.missionTypeKey || '') || /tuvul/i.test(f.node || '');
-  const spCascade = activeFissures.find((f) => isCascade(f) && f.isHard);
-  const normalCascade = activeFissures.find((f) => isCascade(f) && !f.isHard);
-
-  if (spCascade) {
-    el.innerHTML = `
-      <a href="#/status" class="featured-mission-card cascade-active" style="text-decoration:none; color:inherit; display:flex;">
-        <div class="sb-icon">🔥</div>
-        <div class="sb-info">
-          <div class="sb-tag-row">
-            <span class="badge vault pulse-badge">⚡ ¡ACTIVA AHORA!</span>
-            <span class="badge vault">⚔️ CAMINO DE ACERO (STEEL PATH)</span>
-            <span class="relic-badge ${spCascade.tier}">${spCascade.tier}</span>
-          </div>
-          <h2>🌀 Cascada del Vacío: Camino de Acero</h2>
-          <p><b>Nodo:</b> ${esc(spCascade.node)} · <b>Facción:</b> ${esc(spCascade.enemy)} · <b>Modo:</b> <span class="badge vault">Camino de Acero (+100 Lvl, +100% Drops)</span></p>
-          <p class="small muted">¡El mejor método del juego para quemar reliquias a máxima velocidad, acumular Esencia de Acero y arcanos de Zariman!</p>
-        </div>
-        <div class="sb-timer-box">
-          <span class="small muted">Tiempo restante:</span>
-          <span class="countdown-large" data-expiry="${esc(spCascade.expiry)}">${formatCountdown(spCascade.expiry)}</span>
-        </div>
-      </a>
-    `;
-  } else if (normalCascade) {
-    el.innerHTML = `
-      <a href="#/status" class="featured-mission-card cascade-normal" style="text-decoration:none; color:inherit; display:flex;">
-        <div class="sb-icon">🌀</div>
-        <div class="sb-info">
-          <div class="sb-tag-row">
-            <span class="badge ok pulse-badge">⚡ ¡ACTIVA AHORA!</span>
-            <span class="badge ok">🛡️ MODO NORMAL (ESTÁNDAR)</span>
-            <span class="relic-badge ${normalCascade.tier}">${normalCascade.tier}</span>
-          </div>
-          <h2>🌀 Cascada del Vacío: Modo Normal</h2>
-          <p><b>Nodo:</b> ${esc(normalCascade.node)} · <b>Facción:</b> ${esc(normalCascade.enemy)} · <b>Modo:</b> <span class="badge ok">Nivel Estándar (Sin modificadores de Acero)</span></p>
-          <p class="small muted">Disponible en modo normal para abrir reliquias ${normalCascade.tier}. La variante de Camino de Acero está actualmente en espera.</p>
-        </div>
-        <div class="sb-timer-box">
-          <span class="small muted">Tiempo restante:</span>
-          <span class="countdown-large" data-expiry="${esc(normalCascade.expiry)}">${formatCountdown(normalCascade.expiry)}</span>
-        </div>
-      </a>
-    `;
-  } else {
-    el.innerHTML = `
-      <a href="#/status" class="featured-mission-card cascade-inactive" style="text-decoration:none; color:inherit; display:flex;">
-        <div class="sb-icon">⏸️</div>
-        <div class="sb-info">
-          <div class="sb-tag-row">
-            <span class="badge">ESTADO: EN ESPERA</span>
-          </div>
-          <h3>Cascada del Vacío (Zariman): Inactiva en este momento</h3>
-          <p class="small muted">No hay fisura activa de Cascada del Vacío en Zariman en este momento. Toca aquí para ver todas las fisuras en vivo en Estado del Mundo.</p>
-        </div>
-      </a>
-    `;
-  }
+  el.innerHTML = renderCascadeBannersHtml(ws, { asLink: true });
 }
 
 export function drawHomeTwitchDrops(el, ws) {

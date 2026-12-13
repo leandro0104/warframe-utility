@@ -7752,3 +7752,68 @@ button.btn-riven-lock.locked {
     height: 480px;
   }
 }
+
+/* ============================================================================
+   DIFERENCIADOR DE SISTEMA TAU vs ZARIMAN (CASCADA DEL VACÍO Y FISURAS)
+   ============================================================================ */
+.cascade-banners-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.badge-tau-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(135deg, #7c3aed, #c026d3);
+  color: #fff;
+  font-weight: 800;
+  font-size: .74rem;
+  letter-spacing: .03em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, .65);
+  box-shadow: 0 0 14px rgba(192, 38, 211, .45);
+}
+
+.badge-zariman-zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, .28), rgba(37, 99, 235, .36));
+  color: #bae6fd;
+  font-weight: 800;
+  font-size: .74rem;
+  letter-spacing: .03em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, .65);
+  box-shadow: 0 0 10px rgba(56, 189, 248, .22);
+}
+
+.badge-tau-zone.sm,
+.badge-zariman-zone.sm {
+  font-size: .68rem;
+  padding: 2px 7px;
+}
+
+.featured-mission-card.is-tau-cascade {
+  background: linear-gradient(135deg, rgba(59, 7, 100, .92), rgba(24, 12, 46, .96)) !important;
+  border: 1.5px solid rgba(217, 70, 239, .75) !important;
+  box-shadow: 0 10px 28px rgba(124, 58, 237, .28), inset 0 0 24px rgba(192, 38, 211, .16) !important;
+}
+
+.featured-mission-card.is-tau-cascade h2 {
+  color: #f5d0fe;
+}
+
+.fissure-card.is-tau-fissure {
+  border-color: rgba(192, 38, 211, .62);
+  background: linear-gradient(165deg, rgba(46, 16, 82, .72), rgba(14, 16, 30, .92));
+  box-shadow: 0 4px 16px rgba(124, 58, 237, .2);
+}
+
+.fissure-card.is-tau-fissure:hover {
+  border-color: rgba(250, 204, 21, .75);
+}

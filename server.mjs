@@ -12,6 +12,7 @@ import { getLiveWarframesPayload } from './api/warframes.js';
 import { getLiveResourcesPayload } from './api/resources.js';
 import { getLivePrimesPayload } from './api/primes.js';
 import { getDuviriMapPayload } from './api/duviri-map.js';
+import { enrichWorldStateData } from './api/worldstate.js';
 import { getRivenMetaPayload } from './api/riven-meta.js';
 
 const ROOT = import.meta.dirname || process.cwd();
@@ -244,7 +245,7 @@ async function worldState() {
     if (!data.arbitration || data.arbitration.node === 'SolNode000' || data.arbitration.expired) {
       data.arbitration = resolveArbitration();
     }
-    return data;
+    return await enrichWorldStateData(data);
   });
 }
 

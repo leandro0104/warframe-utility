@@ -16,6 +16,124 @@ export function formatCountdown(expiryIso, mode = 'end') {
 }
 
 // ============================================================================
+// DETECCIÓN Y DIFERENCIACIÓN DE CASCADA DEL VACÍO: SISTEMA TAU vs ZARIMAN
+// ============================================================================
+export function isTauFissure(f) {
+  if (!f) return false;
+  if (f.isTau === true || f.system === 'Tau') return true;
+  const hay = `${f.node || ''} ${f.nodeKey || ''}`;
+  return /\b(taunode\d+|fornax|perita|tau)\b/i.test(hay);
+}
+
+export function isVoidCascadeFissure(f) {
+  if (!f) return false;
+  const mt = `${f.missionType || ''} ${f.missionTypeKey || ''}`;
+  const nd = `${f.node || ''} ${f.nodeKey || ''}`;
+  return /cascade|cascada/i.test(mt) || /tuvul|taunode104/i.test(nd);
+}
+
+export function getCascadeZoneMeta(f) {
+  const isTau = isTauFissure(f);
+  if (isTau) {
+    return {
+      isTau: true,
+      zoneKey: 'tau',
+      shortLabel: 'TAU',
+      fullLabel: 'Sistema Tau (Fornax)',
+      badgeHtml: '<span class="badge-tau-zone">🌌 SISTEMA TAU · FORNAX</span>',
+      shortBadgeHtml: '<span class="badge-tau-zone sm">🌌 TAU</span>',
+      cardCls: 'is-tau-cascade',
+      icon: '🌌',
+      spNote: 'Cascada del Vacío del Sistema Tau (Fornax) — diferente de la Zariman clásica. ¡Ideal para abrir reliquias Omnia y farmear recompensas de Tau + Esencia de Acero!',
+      normalNote: 'Cascada del Vacío en el Sistema Tau (Fornax · Modo Normal). Variante distinta a la Zariman clásica.',
+    };
+  }
+  return {
+    isTau: false,
+    zoneKey: 'zariman',
+    shortLabel: 'ZARIMAN',
+    fullLabel: 'Zariman (Comunas Tuvul)',
+    badgeHtml: '<span class="badge-zariman-zone">🚀 ZARIMAN · COMUNAS TUVUL</span>',
+    shortBadgeHtml: '<span class="badge-zariman-zone sm">🚀 ZARIMAN</span>',
+    cardCls: 'is-zariman-cascade',
+    icon: '🚀',
+    spNote: 'Cascada del Vacío clásica en la Zariman Ten Zero — el método clásico para quemar reliquias a máxima velocidad, acumular Esencia de Acero y Arcanos de Zariman.',
+    normalNote: 'Cascada del Vacío clásica en la Zariman Ten Zero (Modo Normal) para abrir reliquias y farmear reputación de Los Inquebrantables / Arcanos.',
+  };
+}
+
+export function renderCascadeBannersHtml(ws, { asLink = false } = {}) {
+  const now = Date.now();
+  const activeFissures = (ws?.fissures || []).filter((f) => f.expiry && new Date(f.expiry).getTime() > now);
+  const cascades = activeFissures.filter(isVoidCascadeFissure);
+
+  // Priorizar Camino de Acero; si hay en distintos sistemas (Tau y Zariman) mostrar ambos claramente separados
+  const spList = cascades.filter((f) => f.isHard);
+  const normalList = cascades.filter((f) => !f.isHard);
+
+  // Si hay alguna en SP, mostrar todas las SP activas (ej. Zariman SP + Tau SP); si solo hay normal, mostrar las normales
+  // Además, si hay SP en un sistema y Normal en el otro, mostrar la SP + nota/tarjeta de la otra
+  let toShow = spList.length ? spList.slice() : normalList.slice();
+  if (spList.length && normalList.length) {
+    const spZones = new Set(spList.map((f) => getCascadeZoneMeta(f).zoneKey));
+    for (const nf of normalList) {
+      if (!spZones.has(getCascadeZoneMeta(nf).zoneKey)) {
+        toShow.push(nf);
+      }
+    }
+  }
+
+  // Ordenar: Camino de Acero primero, luego Zariman / Tau
+  toShow.sort((a, b) => Number(Boolean(b.isHard)) - Number(Boolean(a.isHard)));
+
+  const wrapStart = asLink
+    ? (cls) => `<a href="#/status" class="featured-mission-card ${cls}" style="text-decoration:none; color:inherit; display:flex;">`
+    : (cls) => `<div class="featured-mission-card ${cls}">`;
+  const wrapEnd = asLink ? '</a>' : '</div>';
+
+  if (!toShow.length) {
+    return `${wrapStart('cascade-inactive')}
+      <div class="sb-icon">⏸️</div>
+      <div class="sb-info">
+        <div class="sb-tag-row">
+          <span class="badge">ESTADO: EN ESPERA</span>
+          <span class="badge-zariman-zone sm">🚀 ZARIMAN</span>
+          <span class="badge-tau-zone sm">🌌 TAU</span>
+        </div>
+        <h3>Cascada del Vacío (Zariman / Tau): Inactiva en este momento</h3>
+        <p class="small muted">No hay fisura activa de Cascada del Vacío ni en Zariman ni en el Sistema Tau (Fornax). El aviso se activará automáticamente indicando si corresponde a Zariman o a Tau.</p>
+      </div>
+    ${wrapEnd}`;
+  }
+
+  return `<div class="cascade-banners-stack">${toShow.map((f) => {
+    const meta = getCascadeZoneMeta(f);
+    const isSp = Boolean(f.isHard);
+    const nodeEs = translateNode(f.node || '');
+    const cls = `${isSp ? 'cascade-active' : 'cascade-normal'} ${meta.cardCls}`;
+    const titlePrefix = meta.isTau ? '🌌 Cascada del Vacío de TAU' : '🌀 Cascada del Vacío (Zariman)';
+    return `${wrapStart(cls)}
+      <div class="sb-icon">${meta.isTau ? '🌌' : isSp ? '🔥' : '🌀'}</div>
+      <div class="sb-info">
+        <div class="sb-tag-row">
+          <span class="badge ${isSp ? 'vault' : 'ok'} pulse-badge">⚡ ¡ACTIVA AHORA!</span>
+          ${meta.badgeHtml}
+          <span class="badge ${isSp ? 'vault' : 'ok'}">${isSp ? '⚔️ CAMINO DE ACERO (STEEL PATH)' : '🛡️ MODO NORMAL'}</span>
+          <span class="relic-badge ${esc(f.tier)}">${esc(f.tier)}</span>
+        </div>
+        <h2>${titlePrefix}: ${isSp ? 'Camino de Acero' : 'Modo Normal'}</h2>
+        <p><b>Sistema:</b> ${esc(meta.fullLabel)} · <b>Nodo:</b> ${esc(nodeEs)} · <b>Facción:</b> ${esc(f.enemy || 'Enemigos')}</p>
+        <p class="small muted">${esc(isSp ? meta.spNote : meta.normalNote)}</p>
+      </div>
+      <div class="sb-timer-box">
+        <span class="small muted">Tiempo restante:</span>
+        <span class="countdown-large" data-expiry="${esc(f.expiry)}">${formatCountdown(f.expiry)}</span>
+      </div>
+    ${wrapEnd}`;
+  }).join('')}</div>`;
+}
+
+// ============================================================================
 // MOTOR DE FECHAS Y HORARIOS EXACTOS DE TWITCH DROPS PARA CHILE (America/Santiago)
 // ============================================================================
 export const CHILE_TZ = 'America/Santiago';
@@ -485,6 +603,7 @@ export function worldStateView(root) {
     if (/excavation/i.test(low)) return 'Excavación';
     if (/skirmish/i.test(low)) return 'Escaramuza';
     if (/void cascade|cascade/i.test(low)) return 'Cascada del Vacío';
+    if (/convoy/i.test(low)) return 'Defensa de Convoy';
     if (/void flood|flood/i.test(low)) return 'Inundación del Vacío';
     if (/void armageddon|armageddon/i.test(low)) return 'Armagedón del Vacío';
     if (/alchemy/i.test(low)) return 'Alquimia';
@@ -575,67 +694,8 @@ export function worldStateView(root) {
     if (!state) return;
     const now = Date.now();
 
-    // 1. Cascada del Vacío (Steel Path / Zariman) - Solo misiones que NO hayan expirado
-    const activeFissures = (state.fissures || []).filter((f) => f.expiry && new Date(f.expiry).getTime() > now);
-
-    const isCascade = (f) => /cascade|cascada/i.test(f.missionType || '') || /cascade|cascada/i.test(f.missionTypeKey || '') || /tuvul/i.test(f.node || '');
-    const spCascade = activeFissures.find((f) => isCascade(f) && f.isHard);
-    const normalCascade = activeFissures.find((f) => isCascade(f) && !f.isHard);
-
-    if (spCascade) {
-      cascadeBox.innerHTML = `
-        <div class="featured-mission-card cascade-active">
-          <div class="sb-icon">🔥</div>
-          <div class="sb-info">
-            <div class="sb-tag-row">
-              <span class="badge vault pulse-badge">⚡ ¡ACTIVA AHORA!</span>
-              <span class="badge vault">⚔️ CAMINO DE ACERO (STEEL PATH)</span>
-              <span class="relic-badge ${spCascade.tier}">${spCascade.tier}</span>
-            </div>
-            <h2>🌀 Cascada del Vacío: Camino de Acero</h2>
-            <p><b>Nodo:</b> ${esc(translateNode(spCascade.node))} · <b>Facción:</b> ${esc(spCascade.enemy)} · <b>Modo:</b> <span class="badge vault">Camino de Acero (+100 Lvl, +100% Drops)</span></p>
-            <p class="small muted">¡El mejor método del juego para quemar reliquias a máxima velocidad, acumular Esencia de Acero y arcanos de Zariman!</p>
-          </div>
-          <div class="sb-timer-box">
-            <span class="small muted">Tiempo restante:</span>
-            <span class="countdown-large" data-expiry="${esc(spCascade.expiry)}">${formatCountdown(spCascade.expiry)}</span>
-          </div>
-        </div>
-      `;
-    } else if (normalCascade) {
-      cascadeBox.innerHTML = `
-        <div class="featured-mission-card cascade-normal">
-          <div class="sb-icon">🌀</div>
-          <div class="sb-info">
-            <div class="sb-tag-row">
-              <span class="badge ok pulse-badge">⚡ ¡ACTIVA AHORA!</span>
-              <span class="badge ok">🛡️ MODO NORMAL (ESTÁNDAR)</span>
-              <span class="relic-badge ${normalCascade.tier}">${normalCascade.tier}</span>
-            </div>
-            <h2>🌀 Cascada del Vacío: Modo Normal</h2>
-            <p><b>Nodo:</b> ${esc(translateNode(normalCascade.node))} · <b>Facción:</b> ${esc(normalCascade.enemy)} · <b>Modo:</b> <span class="badge ok">Nivel Estándar (Sin modificadores de Acero)</span></p>
-            <p class="small muted">Disponible en Zariman para quemar reliquias ${normalCascade.tier} a máxima velocidad y farmear reputación de los Holdfasts / Arcanos. <i>(La variante de Camino de Acero está actualmente en espera).</i></p>
-          </div>
-          <div class="sb-timer-box">
-            <span class="small muted">Tiempo restante:</span>
-            <span class="countdown-large" data-expiry="${esc(normalCascade.expiry)}">${formatCountdown(normalCascade.expiry)}</span>
-          </div>
-        </div>
-      `;
-    } else {
-      cascadeBox.innerHTML = `
-        <div class="featured-mission-card cascade-inactive">
-          <div class="sb-icon">⏸️</div>
-          <div class="sb-info">
-            <div class="sb-tag-row">
-              <span class="badge">ESTADO: EN ESPERA</span>
-            </div>
-            <h3>Cascada del Vacío (Zariman): Inactiva en este momento</h3>
-            <p class="small muted">No hay fisura activa de Cascada del Vacío en Zariman (ni normal ni en Camino de Acero). Las fisuras rotan periódicamente y el cuadro cambiará a rojo automáticamente en cuanto inicie una.</p>
-          </div>
-        </div>
-      `;
-    }
+    // 1. Cascada del Vacío (Zariman vs Sistema Tau · Camino de Acero / Normal)
+    cascadeBox.innerHTML = renderCascadeBannersHtml(state, { asLink: false });
 
     // 2. Regalo de Lotus / Alertas Especiales (solo activas y vigentes)
     lotusBox = $('#lotus-highlight-box', root) || lotusBox;
@@ -892,13 +952,19 @@ export function worldStateView(root) {
 
                 const isHard = f.isHard ? '<span class="badge-fissure-sp">⚔️ Steel Path</span>' : '';
                 const isStorm = f.isStorm ? '<span class="badge-fissure-storm">🌀 Tormenta Railjack</span>' : '';
-                const isCascade = /cascade/i.test(f.missionType) ? '<span class="badge-fissure-cascade">⭐ Cascada</span>' : '';
+                const isCasc = isVoidCascadeFissure(f);
+                const isTau = isTauFissure(f);
+                const tauBadge = isTau ? '<span class="badge-tau-zone sm">🌌 TAU</span>' : '';
+                const isCascade = isCasc
+                  ? `<span class="badge-fissure-cascade">⭐ Cascada · ${isTau ? '🌌 TAU' : '🚀 Zariman'}</span>`
+                  : '';
 
                 return `
-                  <div class="fissure-card ${f.tier} ${highlightClass} ${f.isHard ? 'is-hard-card' : ''}">
+                  <div class="fissure-card ${f.tier} ${highlightClass} ${f.isHard ? 'is-hard-card' : ''} ${isTau ? 'is-tau-fissure' : ''}">
                     <div class="fc-head">
                       <div class="fc-tier-box">
                         <span class="relic-badge ${f.tier}">${f.tier}</span>
+                        ${tauBadge}
                         ${highlightBadge}
                       </div>
                       <span class="countdown-badge" title="Tiempo restante de esta fisura">

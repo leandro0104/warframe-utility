@@ -1,5 +1,5 @@
 import { $, $$, esc, D, P, img, imgM, imgC, fmt, plat, platBtn, price, chance, rar, slugImg, modImg, debounce, norm, t } from './util.js';
-import { formatCountdown } from './viewStatus.js?v=28.5';
+import { formatCountdown, isVoidCascadeFissure, getCascadeZoneMeta } from './viewStatus.js?v=28.7';
 
 // ============================================================================
 // 1. SISTEMA DE NOTIFICACIONES WEB (SONIDO EXCLUSIVO PARA CASCADA DEL VACÍO SP)
@@ -193,18 +193,22 @@ export function checkBackgroundNotifications(ws) {
   if (!cfg.enabled) return;
   const now = Date.now();
 
-  // 1. Cascada del Vacío en Camino de Acero (ÚNICA alerta con sonido de campana)
+  // 1. Cascada del Vacío en Camino de Acero (ÚNICA alerta con sonido de campana — distingue Zariman vs Sistema Tau)
   if (cfg.cascadeSp && ws.fissures) {
-    const spCascade = ws.fissures.find(f =>
+    const spCascades = ws.fissures.filter(f =>
       f.isHard &&
-      (/cascade|cascada/i.test(f.missionType || '') || /cascade|cascada/i.test(f.missionTypeKey || '') || /tuvul/i.test(f.node || '')) &&
+      isVoidCascadeFissure(f) &&
       f.expiry && new Date(f.expiry).getTime() > now
     );
-    if (spCascade) {
+    for (const spCascade of spCascades) {
+      const meta = getCascadeZoneMeta(spCascade);
+      const title = meta.isTau
+        ? '🌌🔥 ¡Cascada del Vacío de TAU (Camino de Acero)!'
+        : '🚀🔥 ¡Cascada del Vacío en Zariman (Camino de Acero)!';
       triggerSystemNotification(
-        '🔥 ¡Cascada del Vacío en Camino de Acero!',
-        `Fisura activa en ${spCascade.node} (${spCascade.tier}). ¡Abre reliquias y acumula Esencia de Acero!`,
-        `cascade-sp-${spCascade.id || spCascade.expiry || spCascade.node}`,
+        title,
+        `Fisura activa en ${spCascade.node} · ${meta.fullLabel} (${spCascade.tier}). ¡Abre reliquias y acumula Esencia de Acero!`,
+        `cascade-sp-${meta.zoneKey}-${spCascade.id || spCascade.expiry || spCascade.node}`,
         { playSound: true, dedupeMs: 3 * 60 * 60 * 1000 }
       );
     }
@@ -550,8 +554,8 @@ export function renderNotificationSettings(container) {
 
         <label class="notif-toggle-item">
           <div>
-            <b>🔥 Cascada del Vacío en Camino de Acero</b>
-            <p class="small muted">Avisar inmediatamente cuando inicie Cascada SP en Zariman para quemar reliquias a máxima velocidad.</p>
+            <b>🔥 Cascada del Vacío en Camino de Acero (Zariman / Tau)</b>
+            <p class="small muted">Avisar con sonido de campana cuando inicie Cascada SP, indicando claramente si es en Zariman o en el Sistema Tau (Fornax).</p>
           </div>
           <input type="checkbox" id="toggle-notif-cascade" ${cfg.cascadeSp ? 'checked' : ''}>
         </label>
